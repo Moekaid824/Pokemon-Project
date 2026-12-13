@@ -37,8 +37,19 @@ Sound and music are optional. Click inside the page to enable browser audio afte
 
 ## Training and rewards
 
-- Practice against Coach Nova in Battle. Nova uses your current team in reverse order and picks moves by expected damage, remaining HP and potion availability. Practice does not affect the standings. After a multiplayer result, Rematch sends another invitation.
+- Practice against Coach Nova in Battle. Nova draws a team of the same size from locally cached species. A different species is included whenever available. With just one cached species, a mirror match is possible. Practice does not affect the standings. After a multiplayer result, Rematch sends another invitation.
 - Each trainer starts with 50 coins. A multiplayer win gives 40 coins and 50 XP per team member. A solo win gives 15 coins and 25 XP each. A completed loss gives 10 XP each. A forfeit gives neither player rewards.
 - Every 50 XP adds 3 HP, 2 attack and 2 defense up to level 20. Progress belongs to each trainer and species. Slot 1 starts the next match. Eligible forms can evolve at level 3. Evolution replaces that member and transfers XP. A duplicate form cannot join. Evolution uses the pokemon_species table from the PokeAPI repository referenced above. The target's stats require an online lookup unless already cached.
 - Shop offers a 30-coin extra potion automatically consumed at the next match start, and permanent 65-coin training kits granting +2 attack and defense each. Each item has a limit of three.
 - Colored type effects indicate attacks. Damage caps for the four move slots are 50%, 55%, 65% and 30% of maximum HP. Critical damage is capped at 75%. Marked moves have a 30% chance of inflicting a condition on a hit. Poison drains 10% of maximum HP without knocking out the member. Burn reduces damage by 25%. Paralysis reduces accuracy by 20 points. Each lasts two active turns. Sleep and freeze prevent one action unless switching. Only one condition can be active per member.
+
+## Trainer update
+
+Stop the server and back up the instance folder outside the repository. Merge this update into the project root. No new dependencies or database migrations are needed for League Plus users. Run python -m unittest and then python app.py. Refresh any open browser windows.
+
+- Home shows trainer levels and six badges. Earn 10 XP per species collected, 20 per finished live or solo match and an extra 30 for a win. Each 100 XP gives one level. Forfeits and classic power comparisons are excluded. Trainer XP and team XP are separate.
+- Claim 20 coins and a reserve potion on Home once per UTC date. Full potion storage only awards coins.
+- Dex keeps a searchable list of seen and collected forms. Successful lookups and new matches mark discoveries. Active members and saved species XP contribute to past catches. The old version did not retain every search. A sixth catch goes to storage. Store a member from My team and use Dex to return it or swap with an active slot. XP stays with the trainer.
+- Battle offers Easy, Medium, Hard and Expert practice. Easy uses neutral moves with reduced stats. Medium mixes reliable and tactical plays. Hard favors effective status moves and healing. Expert can switch to improve a matchup. Difficulty changes the opponent's strength, not the rewards.
+- New result screens include direct damage dealt, damage taken including poison, knockouts and the team's MVP by knockouts then direct damage. Practice history keeps the latest 20 results visible separately. Older matches retain scores where recorded and cannot supply missing damage data.
+- Music plays a battle loop and separate victory and defeat themes. Turn on Music and interact with the page to enable browser audio.

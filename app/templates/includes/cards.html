@@ -34,9 +34,9 @@
           {% endfor %}
         </form>
       {% endif %}
-      <form method="post" action="{{ url_for('main.team') }}" onsubmit="return confirm('Remove this Pokémon from your team?')">
+      <form method="post" action="{{ url_for('main.team') }}" onsubmit="return confirm('Move this Pokémon to storage?')">
         {{ form.hidden_tag() }}
-        <button class="remove" name="remove_pokemon" value="{{ p.id }}">Remove</button>
+        <button class="remove" name="remove_pokemon" value="{{ p.id }}">Store</button>
       </form>
     {% else %}
       <form method="post" action="{{ url_for('main.caught_pokemon',pokename=p.pokemon_name) }}">

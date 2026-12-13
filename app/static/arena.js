@@ -26,14 +26,27 @@
     osc.connect(gain).connect(ctx.destination);
     osc.start(t); osc.stop(t+duration+.02);
   }
+  // Original patterns. Short result themes finish on their own.
+  const themes={
+    battle:[[110,87.31,130.81,98],[2,3,4,3,6,4,3,4]],
+    victory:[[130.81,174.61,196,261.63],[2,2.52,3,4,3,4,5.04,6]],
+    defeat:[[146.83,130.81,110,82.41],[3,2.38,2,1.5,2,0,1.5,0]]
+  };
+  let scene='';
   setInterval(()=>{
-    if (!prefs.music || !document.querySelector('.field') || document.hidden) return;
-    const bass=[110,87.31,130.81,98][Math.floor(beat/8)%4];
-    const note=bass*[2,3,4,3,6,4,3,4][beat%8];
-    tone(note,note,.22,0,'triangle',.022);
-    if (!(beat%4)) tone(bass,bass,.56,0,'sine',.036);
+    const next=document.querySelector('.field')?'battle':
+      document.querySelector('.victory')?'victory':document.querySelector('.defeat')?'defeat':'';
+    if (scene!==next){scene=next;beat=0;}
+    if (!prefs.music || !scene || document.hidden || ctx?.state!=='running') return;
+    if (scene!=='battle' && beat>=32) return;
+    const [roots,melody]=themes[scene];
+    const bass=roots[Math.floor(beat/8)%4],note=bass*melody[beat%8];
+    if(note) tone(note,note,.23,0,'triangle',.026);
+    if (!(beat%4)) tone(bass,bass,.61,0,'sine',.036);
+    if (scene==='battle' && beat%4===2) tone(115,48,.09,0,'sine',.022);
+    if (scene==='victory' && beat%2===0) tone(note*1.5,note*1.5,.27,.05,'sine',.012);
     beat++;
-  },240);
+  },210);
   function sync(){
     document.querySelectorAll('[data-opt]').forEach(btn=>{
       const k=btn.dataset.opt;
@@ -46,6 +59,7 @@
     if (button) {
       const k=button.dataset.opt;
       prefs[k]=!prefs[k];
+      if (k==='music') beat=0;
       try {localStorage.setItem('league-'+k,String(prefs[k]));} catch {}
       sync();
     }

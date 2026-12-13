@@ -94,3 +94,8 @@ main{max-width:1080px;padding:16px 0}
 .matchhead h1{font-size:21px}
 @media(max-width:850px){.matchhead small{font-size:10px}.matchhead h1{font-size:18px}.skills button span+span{font-size:11px}}
 @media(max-width:500px){.skills button span+span{font-size:10px}.matchhead h1{font-size:18px}.vitals small{font-size:9px}}
+@media(min-width:701px) and (max-width:840px){
+  nav .links{gap:8px}nav .links a{font-size:11px}
+  nav .account{gap:6px}
+  nav .logo{font-size:16px}
+}

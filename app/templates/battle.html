@@ -51,7 +51,8 @@
   {% set mine=game.turn==side %}
   {% set active=game.teams[side][0] %}
   {% set doses=game.get('potions',[2,2])[side] %}
-  <div class="matchhead"><small>Turn {{ game.round }} · #{{ duel.id }}</small>
+
+  <div class="matchhead"><small>Turn {{ game.round }} · {{ game.difficulty if game.solo and game.difficulty else '#' ~ duel.id }}</small>
     <output id="clock" data-remaining="{{ [0, game.deadline - server_time]|max if game.deadline is defined else -1 }}" data-bot="{{ 1 if game.solo and not mine else 0 }}">—</output>
   <h1>{{ 'Your turn' if mine else rival.first_name ~ '’s turn' }}</h1></div>
   <div class="field">
@@ -94,6 +95,14 @@
     <strong>{{ message }}</strong>
     {% if duel.state.log and duel.status=='finished' %}<p>{{ duel.state.log[0] }}</p>{% endif %}
     {% if duel.state.rewards %}<p>{{ duel.state.rewards[side] }}</p>{% endif %}
+    {% if summary and summary.tracked %}
+    <div class="stats">
+      {% for label,n in [('Turns',summary.turns),('Damage dealt',summary.dealt),('Damage taken',summary.taken),('Knockouts',summary.kos),('Your MVP',summary.mvp)] %}
+      <div><b>{{ n }}</b><span>{{ label }}</span></div>
+      {% endfor %}
+    </div>
+    <p>MVP is ranked by knockouts, then direct damage.</p>
+    {% elif summary %}<p>Detailed stats are available for matches started after this update.</p>{% endif %}
     {% if ready and not duel.state.solo and rival.id in form.defender_id.choices|map(attribute=0)|list %}
       <form method="post" action="{{ url_for('main.battle') }}">
         {{ form.hidden_tag() }}<input type="hidden" name="defender_id" value="{{ rival.id }}">
@@ -112,8 +121,13 @@
       {% if ready and not ongoing %}
         <div class="practice">
           <small>Solo · Unranked</small><h2>Coach Nova</h2>
-          <p>Face your lineup in reverse. You move first. A win earns 15 coins and 25 XP per member.</p>
+          <p>Nova draws a random team from locally saved species. You move first. Win 15 coins and 25 XP per member.</p>
           <form method="post" action="{{ url_for('main.practice') }}">{{ form.hidden_tag() }}
+            <label for="difficulty">Difficulty</label>
+            <select name="difficulty" id="difficulty">
+            {% for level in modes %}<option {{ 'selected' if level==(duel.state.difficulty if duel and duel.state.difficulty else 'Medium') }}>{{ level }}</option>{% endfor %}
+            </select>
+            <details><summary>How Nova plays</summary><p>Easy uses basic moves. Medium mixes attacks and healing. Hard prioritizes damage and status. Expert can also switch for a better matchup.</p></details>
             <button class="gold">{{ 'Practice again' if duel and duel.state.solo else 'Start practice' }}</button>
           </form>
         </div>
@@ -145,7 +159,19 @@
         <p>The invited trainer goes first. Challenges expire after five minutes.</p>
       {% endif %}
     </section>
-    {% include 'includes/history.html' %}
+    <div>
+      <section class="panel solo-log">
+        <h2>Practice history</h2>
+        <p>Last 20 practice matches · Your score comes first.</p>
+        {% for match in solos if match %}
+        <details>
+          <summary>#{{ match.id }} · {{ match.difficulty }} · {{ 'Win' if match.scores[0]>match.scores[1] else 'Loss' }} · {{ match.scores[0] }} : {{ match.scores[1] }}</summary>
+          <p>{{ match.turns }} turns{{ ' · Forfeit' if match.status=='forfeit' }}{% if match.tracked %} · {{ match.dealt }} dealt · {{ match.taken }} taken · {{ match.kos }} KOs · MVP {{ match.mvp }}{% else %} · No damage record{% endif %}</p>
+        </details>
+        {% else %}<p>No practice matches yet.</p>{% endfor %}
+      </section>
+      {% include 'includes/history.html' %}
+    </div>
   </div>
 {% endif %}
 {% endblock %}

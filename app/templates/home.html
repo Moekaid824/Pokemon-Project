@@ -2,9 +2,26 @@
 {% set title='Home' %}
 {% block content %}
 <section class="hero">
-  <div><small>Trainer #{{ current_user.id }}</small><h1>Welcome, {{ current_user.first_name }}!</h1>
-  <p>{{ team|length }} of 5 team slots filled</p></div>
+  <div><small>Trainer #{{ current_user.id }} · Level {{ card.level }}</small><h1>Welcome, {{ current_user.first_name }}!</h1>
+  <p>{{ card.xp }} trainer XP · {{ card.coins }} coins · {{ team|length }}/5 active</p></div>
   <a class="btn" href="{{ url_for('main.team' if team else 'main.pokemon') }}">{{ 'View my team' if team else 'Recruit your first Pokémon' }} &nbsp; →</a>
+</section>
+<section class="panel milestones">
+  <div class="claim">
+    <div><h2>Trainer progress</h2>
+      <p>{{ 100-card.xp%100 }} XP to level {{ card.level+1 }} · <a href="{{ url_for('main.collection') }}">{{ card.owned }} caught / {{ card.seen }} seen →</a></p>
+      <progress value="{{ card.xp%100 }}" max="100" aria-label="Trainer XP"></progress>
+    </div>
+    <form method="post" action="{{ url_for('main.daily') }}">{{ form.hidden_tag() }}
+      <button class="gold" {{ 'disabled' if card.claimed }}>{{ 'Reward claimed' if card.claimed else 'Claim daily reward' }}</button>
+      <p>20 coins + 1 potion if space allows · Resets at 00:00 UTC</p>
+    </form>
+  </div>
+  <div class="badges">
+    {% for label,goal,earned in card.badges %}<div class="{{ 'earned' if earned }}">
+      <b>{{ '★' if earned else '☆' }} {{ label }}</b><span>{{ goal }}</span></div>{% endfor %}
+  </div>
+  <details><summary>How to level up</summary><p>Earn 10 XP for each new catch, 20 for finishing a match and 30 extra for a win. Forfeits don't count. Every 100 XP earns a trainer level.</p></details>
 </section>
 <div class="split">
   <section class="panel"><h2>Trainers</h2>

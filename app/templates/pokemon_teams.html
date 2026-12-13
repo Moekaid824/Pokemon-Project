@@ -10,7 +10,7 @@
   <a class="btn" href="{{ url_for('main.battle' if team else 'main.pokemon') }}">{{ 'Go to battle' if team else 'Recruit Pokémon' }} &nbsp; →</a>
 </section>
 <div class="teamnote"><a href="{{ url_for('main.shop') }}">{{ wallet.coins }} coins · Shop →</a>
-  <span>Slot 1 leads. Each 50 XP adds a level. Eligible evolutions unlock at level 3.</span></div>
+  <span><a href="{{ url_for('main.collection') }}">Storage &amp; Pokédex →</a> Slot 1 leads. Each 50 XP adds a level. Eligible evolutions unlock at level 3.</span></div>
 <div class="cards">
   {% for member in team %}{{ card(member,form,loop.index) }}{% endfor %}
   {% for n in range(team|length+1,6) %}

@@ -55,7 +55,11 @@ class AppTest(unittest.TestCase):
         for i in range(5):
             get.return_value.json.return_value['name'] = str(i)
             self.post('/caught_pokemon/'+str(i))
+        get.return_value.json.return_value['name']='six'
         self.assertIn(b'already has five', self.post('/caught_pokemon/6').data)
+        self.assertIn(b"Swap with", self.client.get("/collection").data)
+        self.post("/storage/7",slot=0)
+        self.assertIn(b"Six",self.client.get("/team").data)
         self.post('/pokemon', encounter=1)
         self.assertRegex(get.call_args.args[0], r'/pokemon/[0-9]+/$')
         get.side_effect = requests.Timeout
@@ -287,3 +291,61 @@ class AppTest(unittest.TestCase):
             self.assertEqual([p.pokemon_name for p in lineup(u)],['muk','raichu'])
             self.assertEqual(u.progress['xp']['raichu'],100)
             self.assertNotIn('pikachu',u.progress['xp'])
+
+    def test_daily_once_and_account_storage(self):
+        self.single()
+        with patch('app.blueprints.main.routes.today',return_value='2026-12-12'):
+            self.post('/daily')
+            self.post('/daily')
+        with self.app.app_context():
+            progress=db.session.get(User,1).progress
+            self.assertEqual((progress['coins'],progress['reserve']),(70,1))
+        with patch('app.blueprints.main.routes.today',return_value='2026-12-13'):
+            self.post('/daily')
+        self.post('/team',remove_pokemon=1)
+        self.assertIn(b'Add to team',self.client.get('/collection').data)
+        first=self.client
+        self.client=self.app.test_client()
+        self.signup('Two')
+        self.assertEqual(self.post('/storage/1').status_code,403)
+        self.client=first
+        self.post('/storage/1')
+        with self.app.app_context():
+            user=db.session.get(User,1)
+            self.assertEqual(user.progress['coins'],90)
+            self.assertEqual(user.progress['box'],[])
+            self.assertEqual(user.caught_pokemon.count(),1)
+
+    def test_random_lineup_and_difficulty(self):
+        from app.arena import roster, choose
+        from app.league import DIFFICULTIES, opponents_for
+        self.single()
+        with self.app.app_context():
+            Catch(pokemon_name='muk',hp_stat=105,attack_stat=105,defense_stat=75).save_to_db()
+            team=roster(db.session.get(User,1))
+            hp=[]
+            for mode in DIFFICULTIES:
+                bot=opponents_for(team,mode)
+                hp.append(bot[0]['hp'])
+                self.assertEqual(bot[0]['name'],'Muk')
+                choice=choose(dict(teams=[team,bot],turn=1,potions=[2,2],difficulty=mode,round=1))
+                self.assertIn(choice,('strike','focus','burst','guard'))
+            self.assertEqual(sorted(set(hp)),hp)
+        self.post('/practice',difficulty='Invalid')
+        with self.app.app_context():
+            self.assertEqual(Duel.query.count(),0)
+
+    def test_summary_damage_and_mvp(self):
+        from app.arena import resolve
+        from app.league import report
+        game=self.game()
+        game.update(tracking=True,difficulty='Hard',solo=True)
+        with patch('app.arena.randbelow',return_value=40):
+            while not resolve(game,'strike'):
+                pass
+        game['scores']=[game['teams'][i][0]['hp'] for i in (0,1)]
+        d=Duel(state=game,status='finished')
+        a,b=report(d,0),report(d,1)
+        self.assertEqual((a['dealt'],b['taken'],a['kos'],a['mvp']),(100,100,1,'Muk'))
+        self.assertEqual(b['dealt'],a['taken'])
+        self.assertEqual(a['difficulty'],'Hard')

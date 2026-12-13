@@ -152,13 +152,30 @@ def choose(state):
     side = state['turn']
     actor, target = [state['teams'][i][0] for i in (side,1-side)]
     options = moves(actor,target)
+    mode = state.get('difficulty', 'Medium')
+    if mode == 'Easy':
+        return ('strike','guard')[randbelow(2)]
     if options['strike']['damage'] >= target['hp']:
         return 'strike'
-    if actor['hp'] < actor['maximum']*.35 and state['potions'][side] and actor['maximum']-actor['hp'] >= 20:
+    if mode == 'Expert' and state.get('last_switch', -10) < state['round'] - 4:
+        choices = [(i,p) for i,p in enumerate(state['teams'][side]) if i and p['hp']]
+        if choices:
+            def advantage(p):
+                return max(m['damage'] for m in moves(p,target).values()) - max(
+                    m['damage'] for m in moves(target,p).values())
+            i, best = max(choices,key=lambda pair:advantage(pair[1]))
+            if actor.get('status') in ('Sleep','Freeze') or advantage(best)>advantage(actor)+16:
+                state['last_switch']=state['round']
+                return f'swap-{i}'
+    if mode == 'Medium' and randbelow(100)<25:
+        return 'strike'
+    threshold = .35 if mode=='Medium' else .48
+    if actor['hp'] < actor['maximum']*threshold and state['potions'][side] and actor['maximum']-actor['hp'] >= 20:
         return 'potion'
     def score(k):
         m = options[k]
-        return min(m['damage'], target['hp'])*m['accuracy']*(1+m['crit']/200)
+        bonus = 4 if mode in ('Hard','Expert') and m['status'] and not target.get('status') and m['factor'] else 0
+        return (min(m['damage'],target['hp'])+bonus)*m['accuracy']*(1+m['crit']/200)
     return max(options,key=score)
 
 
@@ -177,11 +194,16 @@ def resolve(state, action):
         if status=='Poison' and actor['hp']>1:
             loss = min(actor['hp']-1,max(1,actor['maximum']//10))
             actor['hp'] -= loss
+            actor['taken']=actor.get('taken',0)+loss
             text.append(f'Poison cost {loss} HP.')
         actor['left'] -= 1
         if not actor['left']:
             actor.pop('status')
     ev = state['event']
+    if ev['effect']=='hit':
+        actor['dealt']=actor.get('dealt',0)+ev['amount']
+        target['taken']=target.get('taken',0)+ev['amount']
+        actor['kos']=actor.get('kos',0)+int(not target['hp'])
     if ev['effect']=='hit' and target['hp'] and not target.get('status'):
         effect = STATUS.get(ev.get('kind'))
         if effect and randbelow(100)<30:
