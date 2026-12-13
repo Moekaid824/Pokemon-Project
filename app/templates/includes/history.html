@@ -1,0 +1,12 @@
+<section class="panel" id="results">
+  <h2>Recent battles</h2>
+  <p>Newest first · Your score is on the left.</p>
+  <ul id="history" aria-live="polite">
+    {% for m in history %}
+      <li><strong>{{ m.outcome }}</strong><span>{{ 'vs ' if m.started else 'Challenged by ' }}{{ m.rival }}<br><small>{{ 'Forfeit' if m.mode=='forfeit' else 'HP left' if m.mode else 'Classic' }}</small></span>
+        <b>{{ '%s : %s'|format(m.ours,m.theirs) if m.ours != none else '—' }}</b></li>
+    {% else %}
+      <li>No battles yet.</li>
+    {% endfor %}
+  </ul>
+</section>

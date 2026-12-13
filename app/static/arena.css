@@ -1,0 +1,96 @@
+main{max-width:1080px;padding:16px 0}
+.soundbar{display:flex;justify-content:flex-end;gap:6px;margin-bottom:10px}
+.soundbar button,.utility button{width:auto;min-height:30px;padding:6px 12px;font-size:12px;line-height:1.3;margin:0;border-radius:9px}
+.soundbar button[aria-pressed=true]{background:#ffce55!important;color:#142343}
+.soundbar button[aria-pressed=false]{background:#354968!important;color:#ecf4ff}
+.matchhead{display:flex;align-items:center;gap:14px;margin:-41px 0 10px;width:calc(100% - 302px);min-height:32px}
+.matchhead h1{margin:0;font-size:25px;letter-spacing:-.8px}
+.matchhead small{color:var(--muted);letter-spacing:1px}
+.field{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-radius:20px;position:relative;color:white;overflow:hidden;isolation:isolate}
+.side{padding:13px 24px 17px;background:radial-gradient(circle at 25% 35%,#4082cc 0%,transparent 45%),linear-gradient(120deg,#20457c,#142c55)}
+.rose{background:radial-gradient(circle at 25% 35%,#cf5971 0%,transparent 45%),linear-gradient(120deg,#682449,#972f52)}
+.label{font-size:13px;font-weight:750;color:#fff2c8}
+.lead{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.sprite{position:relative;width:42%;height:clamp(105px,17vh,166px);display:grid;place-items:center;background:radial-gradient(closest-side,#ffffff12 0 70%,#ffffff38 71% 72%,transparent 73% 84%,#ffffff24 85% 86%,transparent 87%)}
+.sprite:before{content:"";position:absolute;bottom:13%;width:64%;height:11%;border-radius:50%;background:#10153440;box-shadow:0 0 16px #ffffff40}
+.sprite img{position:absolute;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 5px 3px #08162944)}
+.vitals{flex:1;min-width:0}
+.vitals h2{font-size:clamp(18px,2.3vw,29px)}
+.vitals span{font-size:13px;color:#eef5ff}
+.readout{display:flex;justify-content:space-between;gap:3px;margin:9px 0 5px;font-size:12px}
+.meter{height:9px;background:#0b122788;border-radius:20px;overflow:hidden}
+.meter i{height:100%;display:block;background:#6ef2b6;border-radius:inherit}
+.meter[data-level=mid] i{background:#ffdb58}
+.meter[data-level=low] i{background:#ff645e}
+.bench,.skills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.bench button{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:6px 8px;gap:4px;min-height:0;margin:0;font-size:12px;border:1px solid #ffffff35;background:#101a3e66!important;color:white;border-radius:9px;text-align:left}
+.bench span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bench .meter{grid-column:1/-1;height:4px}
+.bench button:enabled:hover{border-color:#ffd052;background:#16243a!important}
+.bench button.out{opacity:.56}
+.versus{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%) rotate(-9deg);background:#ffd052;color:#122039;line-height:38px;text-align:center;width:38px;border-radius:50%;font-weight:950;box-shadow:0 3px 12px #08112938}
+.console{padding:14px 18px;margin-top:12px}
+.ticker{font-size:14px;font-weight:650;margin-bottom:10px}
+.skills{gap:8px}
+.skills button{border:1px solid #c7d7eb;min-height:0;background:#edf4ff!important;color:#172847;display:block;margin:0;padding:9px 13px;text-align:left}
+.skills button.boost{background:#fff1bb!important;border-color:#fac855}
+.skills button.resist{background:#e9e8f2!important}
+.skills button span:first-child{display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap}
+.skills em{font-style:normal;font-size:11px;text-transform:uppercase;letter-spacing:.3px}
+.skills button span+span{font-size:12px;font-weight:500}
+.skills button:enabled:hover{border-color:#3767bf;box-shadow:inset 0 0 0 1px #3767bf}
+.skills button:disabled,.utility button:disabled{opacity:.62}
+.utility{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:10px 0 4px}
+.utility button{background:#d3fae9!important;color:#125a47}
+.utility button.quit{background:transparent!important;color:#b4314c}
+.utility span,.console summary{font-size:12px;color:var(--muted)}
+[data-theme=dark] .skills button{background:#233e65!important;border-color:#45628d;color:white}
+[data-theme=dark] .skills .boost{background:#ffdb76!important;color:#15223e}
+[data-theme=dark] .skills .resist{background:#343752!important}
+[data-theme=dark] .quit{color:#ffb4bb}
+.finish{text-align:center;padding:24px;border-radius:20px;color:white;background:linear-gradient(112deg,#132e51,#24645e);margin-bottom:20px}
+.defeat{background:linear-gradient(112deg,#192a4e,#852f51)}
+.finish h1,.finish a{color:#ffdb61!important}
+.finish p{color:white;margin-bottom:9px}
+.fx{position:absolute;z-index:4;pointer-events:none;border-radius:50%;background:var(--fx);box-shadow:0 0 12px var(--fx)}
+.fx.text{font-size:22px;font-weight:950;white-space:nowrap;background:transparent;text-shadow:0 2px 5px #061327;box-shadow:none}
+@media(max-width:1080px) and (min-width:701px){
+  nav{min-height:60px;flex-wrap:nowrap;padding:0;gap:12px}.logo{font-size:18px}.logo .ball{width:23px;margin-right:5px}
+  .links{order:0;width:auto;gap:14px;margin:auto}.links a{padding:17px 0 14px}.account{margin:0;gap:10px}.account span{display:none}
+  nav a{font-size:13px}
+}
+@media(max-width:850px){
+  .side{padding:10px 16px 14px}.lead{gap:3px}.bench button{font-size:11px;padding:5px}.versus{width:29px;line-height:29px;font-size:12px}
+  .console{padding:12px}.skills button{padding:7px 10px}.utility span{font-size:11px}
+}
+@media(max-width:700px){
+  .matchhead{margin:0 0 9px;width:auto;min-height:0}.matchhead h1{font-size:20px}
+  .soundbar{margin-bottom:6px}.soundbar button{min-height:25px;padding:4px 8px;font-size:11px}
+  .lead{display:block;text-align:center}.sprite{margin:auto;width:100%;height:86px}
+  .bench button{display:flex;justify-content:space-between;padding:4px 5px;width:100%;font-size:11px}
+  .bench{grid-template-columns:1fr;gap:3px}.bench .meter{display:none}
+  .side{padding:9px 10px}.label{font-size:11px;text-align:center}.vitals span{font-size:11px}
+  .readout{margin:0 0 3px;font-size:11px}.utility span{display:none}.skills button b{font-size:13px}
+  .skills button span+span{font-size:10px;display:block}.skills button span:first-child{display:block}
+  .skills em{display:block;font-size:10px}.skills button{padding:6px 8px}.ticker{font-size:12px}
+  .console{margin-top:7px;padding:9px}.versus{top:25%}main{padding:8px 0}
+}
+#clock{display:inline-block;font-weight:900;font-size:14px;color:#172847;background:#ffd052;padding:3px 8px;border-radius:8px;font-variant-numeric:tabular-nums}
+#clock.urgent{color:white;background:#bb263a}
+.condition{display:inline-block;padding:1px 6px;font-size:11px;color:#171d38;background:#ffda83;border-radius:6px}
+.practice{padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+.finish .replay{width:auto;margin:8px 0}
+#tick{display:none}
+.field{background:linear-gradient(102deg,#0d3862 0%,#1b4274 45%,#8a3053 65%,#822c48)}
+.side{position:relative;isolation:isolate;background:radial-gradient(ellipse at 15% 5%,#7ec6fd6b,transparent 60%),linear-gradient(15deg,#0c2549,transparent 65%)}
+.side.rose{background:radial-gradient(ellipse at 80% 5%,#ffc3a345,transparent 60%),linear-gradient(-15deg,#541e41,transparent 65%)}
+.field:before,.field:after{content:"";position:absolute;pointer-events:none;z-index:-1;left:-5%;width:110%}
+.field:before{top:17%;height:29%;background:radial-gradient(#fff9 1px,transparent 1.6px) 0 0/9px 8px;border-block:4px solid #c5e6fd55;box-shadow:0 1px 14px #c6f5ff66;opacity:.55;clip-path:ellipse(60% 52% at 50% 47%)}
+.field:after{bottom:-28%;height:86%;border-radius:50%;background:repeating-radial-gradient(ellipse,#071932aa 0 24%,#bdd4ff44 25%,#102d4b55 26% 34%);border:2px solid #fff4}
+.vitals,.label{text-shadow:0 1px 4px #10284a}
+.bench button{background:#0c1839ab!important}
+.sprite:before{border:1px solid #defbffaa;box-shadow:0 0 12px #8ae6ff77}
+.matchhead{gap:9px}
+.matchhead h1{font-size:21px}
+@media(max-width:850px){.matchhead small{font-size:10px}.matchhead h1{font-size:18px}.skills button span+span{font-size:11px}}
+@media(max-width:500px){.skills button span+span{font-size:10px}.matchhead h1{font-size:18px}.vitals small{font-size:9px}}

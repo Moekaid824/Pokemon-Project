@@ -50,6 +50,10 @@ def register():
             'password': form.password.data
         }
 
+        if User.query.filter_by(email=new_user_data["email"]).first():
+            flash("Email is already in use.", "danger")
+            return render_template("register.html", form=form)
+
         # Create instance of Users
         new_user = User()
 
@@ -66,7 +70,7 @@ def register():
 @auth.route('/edit_profile', methods=['GET', 'POST'])
 @login_required
 def edit_profile():
-    form = EditProfileForm()
+    form = EditProfileForm(obj=current_user)
     if request.method == 'POST' and form.validate_on_submit():
 
         new_user_data = {
@@ -85,6 +89,7 @@ def edit_profile():
         else:
            # add changes to db
            current_user.update_user(new_user_data)
+           current_user.avatar = form.avatar.data
            current_user.update_to_db()
            flash('Profile Updated!', 'success')
            return redirect(url_for('main.home'))

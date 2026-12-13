@@ -1,10 +1,12 @@
 import os
+import secrets
 
-# CONFIG SECTIONS
-class Config():
-    SECRET_KEY = os.environ.get('SECRET_KEY')
-    SQLALCHEMY_DATABASE_URI = os.environ.get('SQLALCHEMY_DATABASE_URI')
-    SQLALCHEMY_TRACK_MODIFICATIONS = os.environ.get('SQLALCHEMY_TRACK_MODIFICATIONS')
+from dotenv import load_dotenv
+
+load_dotenv()
 
 
-    
+class Config:
+    SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_hex(32)
+    SQLALCHEMY_DATABASE_URI = os.getenv("SQLALCHEMY_DATABASE_URI") or "sqlite:///pokemon.db"
+    SQLALCHEMY_TRACK_MODIFICATIONS = False

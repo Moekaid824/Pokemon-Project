@@ -1,148 +1,467 @@
-from flask import render_template, request, redirect, url_for, flash
-import requests
-from . import main 
-from flask_login import login_required, current_user
-from app.blueprints.auth.forms import PokemonForm, BattleForm, TeamForm
-from ...models import User, Catch, Battle
+import re
+import secrets
+import time
+from copy import deepcopy
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm.exc import StaleDataError
+from app.arena import TYPES, roster, moves, resolve, choose, records
+from app.training import account, lineup, training, supply, award, ITEMS
+from app.models import Duel, Seat
 
-# ROUTES SECTIONS
-@main.route('/', methods=['GET'])
+import requests
+from sqlalchemy.orm import joinedload
+from flask import flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+from flask_wtf import FlaskForm
+
+from . import main
+from app.blueprints.auth.forms import PokemonForm, BattleForm
+from app.models import User, Catch, Battle, db, pokemon_team
+
+TEAM_LIMIT = 5
+
+
+def opponents():
+    return User.query.filter(User.id != current_user.id, User.caught_pokemon.any()).all()
+
+
+@main.route('/')
 @login_required
 def home():
-    return render_template('home.html')
+    return render_template('home.html', users=opponents(), team=current_user.caught_pokemon.all())
 
-@main.route("/pokemon", methods=['GET','POST'])
+
+def lookup(name):
+    name = name.strip().lower()
+    if not re.fullmatch(r'[a-z0-9-]+', name):
+        flash('Enter a Pokémon name or number.', 'warning')
+        return
+    try:
+        response = requests.get(f'https://pokeapi.co/api/v2/pokemon/{name}/', timeout=8)
+        if response.status_code == 404:
+            flash('No Pokémon found with that name or number.', 'warning')
+            return
+        response.raise_for_status()
+        data = response.json()
+        stats = {item['stat']['name']: item['base_stat'] for item in data['stats']}
+        return dict(pokemon_name=data['name'],
+                    ability_name=data['abilities'][0]['ability']['name'],
+                    base_experience=data['base_experience'],
+                    front_shiny_url=data['sprites'].get('front_shiny') or data['sprites']['front_default'],
+                    attack_stat=stats['attack'], hp_stat=stats['hp'], defense_stat=stats['defense'])
+    except (requests.RequestException, ValueError, TypeError, KeyError, IndexError, AttributeError):
+        flash('Could not load Pokémon data. Please try again.', 'danger')
+
+
+@main.route('/pokemon', methods=['GET', 'POST'])
 @login_required
 def pokemon():
     form = PokemonForm()
-    print(request.method)
-    if request.method == 'POST' and form.validate_on_submit():
-        name = form.name.data
-        print(name)
-        url = f'https://pokeapi.co/api/v2/pokemon/{name}'
-        response = requests.get(url)
-        if response.ok:
-            pokemon_attributes = response.json()
-            pokemon_info={
-                    'pokemon_name':pokemon_attributes['name'],
-                    'ability_name':pokemon_attributes['abilities'][0]['ability']['name'],
-                    'base_experience':pokemon_attributes['base_experience'],
-                    'front_shiny_url':pokemon_attributes['sprites']['front_shiny'],
-                    'attack_stat':pokemon_attributes['stats'][0]['base_stat'],
-                    'hp_stat':pokemon_attributes['stats'][0]['base_stat'],
-                    'defense_stat':pokemon_attributes['stats'][0]['base_stat'],
-                    }
-            print(pokemon_info)
-            return render_template('pokemon.html', pokemon_info = pokemon_info, form=form)
-        else:
-            flash('This is an invalid option', 'danger')
-            return redirect(url_for('main.pokemon'))
-    return render_template('pokemon.html', form=form)
+    if request.form.get('encounter') and FlaskForm().validate_on_submit():
+        info = lookup(str(secrets.randbelow(1025) + 1))
+    else:
+        info = lookup(form.name.data) if form.validate_on_submit() else None
+    return render_template('pokemon.html', form=form, pokemon_info=info)
 
-@main.route("/caught_pokemon/<pokename>")
+
+@main.post('/caught_pokemon/<pokename>')
 @login_required
 def caught_pokemon(pokename):
-    caught_pokemon = Catch.query.filter_by(pokemon_name=pokename).first()
-    if caught_pokemon:
-        current_user.catch_pokemon(caught_pokemon)
-        flash(f'Caught {pokename}', 'success')
-        return redirect(url_for('main.pokemon'))
-    else:
-        name = pokename
-        print(name)
-        url = f'https://pokeapi.co/api/v2/pokemon/{name}'
-        response = requests.get(url)
-        if response.ok:
-            pokemon_attributes = response.json()
-            pokemon_info={
-                    'pokemon_name':pokemon_attributes['name'],
-                    'ability_name':pokemon_attributes['abilities'][0]['ability']['name'],
-                    'base_experience':pokemon_attributes['base_experience'],
-                    'front_shiny_url':pokemon_attributes['sprites']['front_shiny'],
-                    'attack_stat':pokemon_attributes['stats'][0]['base_stat'],
-                    'hp_stat':pokemon_attributes['stats'][0]['base_stat'],
-                    'defense_stat':pokemon_attributes['stats'][0]['base_stat'],
-                    }
-            pokemon=Catch()
-            pokemon.from_dict(pokemon_info)
-            pokemon.save_to_db()
-            current_user.catch_pokemon(pokemon)
-            flash(f'You have captured {pokename}!', 'success')
-            return redirect(url_for('main.pokemon'))
+    if not FlaskForm().validate_on_submit():
+        return 'Invalid form', 400
+    team = current_user.caught_pokemon.all()
+    if len(team) >= TEAM_LIMIT:
+        flash('Your team already has five Pokémon.', 'warning')
+    elif info := lookup(pokename):
+        name = info['pokemon_name']
+        if any(member.pokemon_name == name for member in team):
+            flash(f'{name.title()} is already on your team.', 'warning')
+        else:
+            member = Catch.query.filter_by(pokemon_name=name).first() or Catch()
+            member.from_dict(info)
+            current_user.catch_pokemon(member)
+            flash(f'Caught {name.title()}!', 'success')
     return redirect(url_for('main.pokemon'))
 
 
-@main.route("/team", methods=['GET','POST'])
+@main.route('/team', methods=['GET', 'POST'])
 @login_required
 def team():
-    team = current_user.caught_pokemon
-    form = TeamForm()
-
-    
-    if form.validate_on_submit():
-        
-        if len(team) >= 5:
-            flash('You already have the maximum number of Pokemon!', 'danger')
-        else:
-            name = form.name.data.lower()
-            url = f'https://pokeapi.co/api/v2/pokemon/{name}'
-            response = requests.get(url)
-            if response.ok:
-                pokemon_attributes = response.json()
-                pokemon_info={
-                        'pokemon_name':pokemon_attributes['name'],
-                        'ability_name':pokemon_attributes['abilities'][0]['ability']['name'],
-                        'base_experience':pokemon_attributes['base_experience'],
-                        'front_shiny_url':pokemon_attributes['sprites']['front_shiny'],
-                        'attack_stat':pokemon_attributes['stats'][0]['base_stat'],
-                        'hp_stat':pokemon_attributes['stats'][0]['base_stat'],
-                        'defense_stat':pokemon_attributes['stats'][0]['base_stat'],
-                        }
-                pokemon= Catch()
-                pokemon.from_dict(pokemon_info)
-                pokemon.save_to_db()
-                current_user.catch_pokemon(pokemon)
-                flash(f'You have added {name} to your team!', 'success')
-                return redirect(url_for('main.team'))
-            else:
-                flash('This is an invalid option', 'danger')
-
-
-    if request.method == 'POST' and 'remove_pokemon' in request.form:
-        pokemon_id = int(request.form['remove_pokemon'])
-        pokemon = Catch.query.filter_by(id=pokemon_id).first()
-        if pokemon in team:
-            current_user.release_pokemon(pokemon)
-            flash(f'You have released {pokemon.pokemon_name} from your team!', 'success')
-        else:
-            flash(f'{pokemon.pokemon_name} is not in your team!', 'danger')
+    form = FlaskForm()
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            return 'Invalid form', 400
+        member_id = request.form.get('remove_pokemon', type=int)
+        # Remove all matching links, including duplicate catches in older databases.
+        removed = db.session.execute(pokemon_team.delete().where(
+            pokemon_team.c.owner_id == current_user.id, pokemon_team.c.pokemon_id == member_id))
+        db.session.commit()
+        if removed.rowcount:
+            flash('Removed from your team.', 'success')
         return redirect(url_for('main.team'))
+    team=lineup(current_user)
+    data=account(current_user)
+    return render_template('pokemon_teams.html', team=team, form=form, wallet=data,
+                           stats={p.id:training(p,data) for p in team})
 
-    return render_template('pokemon_teams.html', team=team, form=form)
 
-@main.route('/remove_from_team/<name>')
+def my_battles():
+    return Battle.query.filter(
+        (Battle.attacker_id == current_user.id) | (Battle.defender_id == current_user.id)
+    ).order_by(Battle.id.desc())
+
+
+def results():
+    rows = my_battles().options(joinedload(Battle.attacker), joinedload(Battle.defender)).limit(20).all()
+    history = []
+    duels = {d.result_id: d.status for d in Duel.query.filter(
+        Duel.result_id.in_([b.id for b in rows])).all()}
+    for match in rows:
+        started = match.attacker_id == current_user.id
+        rival = match.defender if started else match.attacker
+        ours, theirs = match.attacker_score, match.defender_score
+        if not started:
+            ours, theirs = theirs, ours
+        outcome = 'Score unavailable'
+        if None not in (ours, theirs):
+            outcome = 'Draw' if ours == theirs else ('You won' if ours > theirs else 'You lost')
+        history.append(dict(id=match.id, rival=f'{rival.first_name} #{rival.id}' if rival else 'Former trainer',
+                            ours=ours, theirs=theirs, outcome=outcome, started=started, mode=duels.get(match.id)))
+    return history
+
+
+@main.after_app_request
+def private_pages(response):
+    if request.endpoint != 'static':
+        response.cache_control.no_store = True
+    return response
+
+
+def last_duel():
+    uid = current_user.id
+    return Duel.query.filter((Duel.challenger == uid) | (Duel.recipient == uid)).order_by(Duel.id.desc()).first()
+
+
+def expired(duel):
+    return duel and duel.status == 'pending' and time.time() - duel.updated >= 300
+
+
+def revision(duel):
+    if not duel:
+        return '0'
+    return f'{duel.id}-{duel.version}' + ('-expired' if expired(duel) else '')
+
+
+def signal(duel):
+    if not duel:
+        return '0', ''
+    side = user_side(duel)
+    rival = db.session.get(User, duel.challenger if side else duel.recipient).first_name
+    if duel.state.get('solo'):
+        rival='Coach Nova'
+    if expired(duel):
+        message = 'Challenge expired'
+    elif duel.status == 'pending':
+        message = f'{rival} challenged you' if side else f'Waiting for {rival}'
+    elif duel.status == 'active':
+        message = f'Your turn against {rival}' if side == duel.state['turn'] else f"Waiting for {rival} to move"
+    elif duel.state.get('solo'):
+        a,b=duel.state['scores']
+        message=f'You {"won" if a>b else "lost"} against Nova · {a} : {b}'
+    elif duel.result_id:
+        match = db.session.get(Battle, duel.result_id)
+        a, b = match.attacker_score, match.defender_score
+        if side:
+            a, b = b, a
+        message = f'You {"won" if a > b else "lost"} against {rival} · {a} : {b}'
+    else:
+        message = f'Challenge {duel.status}'
+    return revision(duel), message
+
+
+@main.app_context_processor
+def battle_context():
+    if not current_user.is_authenticated:
+        return {}
+    duel = last_duel()
+    token, message = signal(duel)
+    return dict(token=token, message=message, duel=duel, types=TYPES,
+                ongoing=bool(duel and not expired(duel) and duel.status in ('pending','active')),
+                history=results() if request.endpoint in ('main.battle','main.home') else [])
+
+
+@main.get('/battle/results')
 @login_required
-def remove_from_team(name):
-    
-    team = current_user.caught_pokemon
-    for pokemon in team:
-        if pokemon.pokemon_name == name:
-            current_user.remove_from_team(pokemon)
-            flash(f'Successfully removed {pokemon.pokemon_name.title()}!', 'success')
-    return redirect(url_for('main.team'))
+def battle_results():
+    duel = last_duel()
+    token = revision(duel)
+    if token == request.args.get('after'):
+        return '', 204
+    return dict(token=token, message=signal(duel)[1], history=results())
+
+
+@main.get('/standings')
+@login_required
+def standings():
+    board = records(User.query.all(), Battle.query.all())
+    return render_template('standings.html', board=board,
+                           mine=next(r for r in board if r['id'] == current_user.id))
+
+
+def release(duel, status):
+    duel.status = status
+    Seat.query.filter_by(duel_id=duel.id).delete()
+
+
+def challenge(opponent):
+    now = int(time.time())
+    for uid in (current_user.id, opponent.id):
+        seat = db.session.get(Seat, uid)
+        if seat:
+            existing = db.session.get(Duel, seat.duel_id)
+            if existing.status == 'pending' and now - existing.updated >= 300:
+                release(existing, 'expired')
+            else:
+                flash('One trainer already has a challenge or match in progress.', 'warning')
+                return
+    duel = Duel(challenger=current_user.id, recipient=opponent.id, updated=now)
+    db.session.add(duel)
+    db.session.flush()
+    db.session.add_all([Seat(trainer_id=uid, duel_id=duel.id) for uid in (current_user.id, opponent.id)])
+    db.session.commit()
+
 
 @main.route('/battle', methods=['GET', 'POST'])
 @login_required
 def battle():
-    form = BattleForm()
-    attacker = None
-    defender = None
-    if request.method == 'POST' and form.validate_on_submit():
-        attacker_id = form.attacker_id.data
-        defender_id = form.defender_id.data
-        battle = Battle(attacker_id=attacker_id, defender_id=defender_id)
-       
-        flash('Attack successful!', 'success')
+    trainers = {user.id: user for user in opponents()}
+    form = BattleForm(defender_id=request.args.get('user_id', type=int))
+    form.defender_id.choices = [(uid, f'{user.first_name} #{uid}') for uid, user in trainers.items()]
+    ready = current_user.caught_pokemon.first() is not None
+    if request.method == 'POST':
+        if ready and form.validate_on_submit():
+            try:
+                challenge(trainers[form.defender_id.data])
+            except (IntegrityError, StaleDataError):
+                db.session.rollback()
+                flash('A challenge changed. Check the arena.', 'warning')
+        else:
+            flash('Check both teams and try again.', 'warning')
         return redirect(url_for('main.battle'))
-    return render_template('battle.html', form=form, attacker=attacker, defender=defender)
+    duel = last_duel()
+    side = user_side(duel) if duel else 0
+    rival = db.session.get(User, duel.challenger if side else duel.recipient) if duel else None
+    options = {}
+    if duel and duel.status == 'active':
+        teams = duel.state['teams']
+        options = moves(teams[side][0], teams[1-side][0])
+    result = db.session.get(Battle, duel.result_id) if duel and duel.result_id else None
+    won = bool(result and ((result.attacker_score > result.defender_score) != bool(side)))
+    if duel and duel.state.get('solo'):
+        rival=dict(first_name='Coach Nova',avatar='🤖')
+        if 'scores' in duel.state:
+            a,b=duel.state['scores']
+            won=a>b
+    return render_template('battle.html', won=won, server_time=time.time(), form=form, ready=ready, side=side, rival=rival,
+                           options=options)
 
+
+def finish(duel, state, surrender):
+    scores = [sum(p['hp'] for p in team) for team in state['teams']]
+    if surrender is not None:
+        scores[surrender] = 0
+    solo=state.get('solo',False)
+    rewards=[]
+    for i,uid in enumerate([duel.challenger] if solo else [duel.challenger,duel.recipient]):
+        rewards.append(award(db.session.get(User,uid),state['teams'][i],scores[i]>scores[1-i],solo)
+                       if surrender is None else 'No rewards for forfeits')
+    state.update(scores=scores,rewards=rewards)
+    duel.state=state
+    if solo:
+        release(duel,'forfeit' if surrender is not None else 'finished')
+        return
+    result = Battle(attacker_id=duel.challenger, defender_id=duel.recipient,
+                    attacker_score=scores[0], defender_score=scores[1])
+    db.session.add(result)
+    db.session.flush()
+    duel.result_id = result.id
+    release(duel, 'forfeit' if surrender is not None else 'finished')
+
+
+def apply_action(duel, action):
+    side = user_side(duel)
+    now = int(time.time())
+    if duel.status == 'pending':
+        if now - duel.updated >= 300:
+            release(duel, 'expired')
+        elif action == ('decline' if side else 'cancel'):
+            release(duel, 'declined' if side else 'cancelled')
+        elif action == 'accept' and side:
+            teams = [roster(db.session.get(User, uid)) for uid in (duel.challenger, duel.recipient)]
+            if not all(teams):
+                release(duel, 'cancelled')
+                flash('Both trainers need a team.', 'warning')
+            else:
+                duel.state = new_game([db.session.get(User,uid) for uid in (duel.challenger,duel.recipient)])
+                duel.status = 'active'
+        else:
+            raise ValueError
+    elif duel.status == 'active':
+        state = deepcopy(duel.state)
+        if action == 'forfeit':
+            finish(duel, state, side)
+        else:
+            bot=state.get('solo') and state['turn']==1
+            late=time.time()>=state.get('deadline',float('inf'))
+            if bot:
+                if action!='tick':
+                    raise ValueError
+                action=choose(state)
+            elif late:
+                action='strike'
+            elif side!=state['turn'] or action=='tick':
+                raise ValueError
+            ended=resolve(state,action)
+            if late and not bot:
+                state['log'][0]='Time up · '+state['log'][0]
+            state['deadline']=time.time()+30
+            if ended:
+                finish(duel,state,None)
+            else:
+                duel.state=state
+    else:
+        raise ValueError
+    duel.updated = now
+    db.session.commit()
+
+
+@main.post('/battle/<int:duel_id>/move')
+@login_required
+def move(duel_id):
+    if not FlaskForm().validate_on_submit():
+        return 'Invalid form', 400
+    duel = db.get_or_404(Duel, duel_id)
+    if current_user.id not in (duel.challenger, duel.recipient):
+        return 'Not a participant', 403
+    try:
+        if request.form.get('action')=='tick' and (
+                duel.status!='active' or duel.version!=request.form.get('version',type=int)):
+            return redirect(url_for('main.battle'))
+        if duel.version != request.form.get('version', type=int):
+            raise ValueError
+        apply_action(duel, request.form.get('action', ''))
+    except (ValueError, StaleDataError, IntegrityError):
+        db.session.rollback()
+        flash('That action is no longer available. Check whose turn it is.', 'warning')
+    return redirect(url_for('main.battle'))
+
+def user_side(duel):
+    return int(duel.challenger != current_user.id)
+
+
+def new_game(users):
+    teams = [roster(user) for user in users]
+    solo = len(users)==1
+    if not all(teams):
+        raise ValueError
+    supplies = [supply(user) for user in users]
+    if solo:
+        teams.append(deepcopy(teams[0][::-1]))
+        supplies.append(2)
+    return dict(turn=0 if solo else 1, teams=teams, round=1, log=[], solo=solo,
+                potions=supplies, deadline=time.time()+30)
+
+
+@main.post('/practice')
+@login_required
+def practice():
+    if not FlaskForm().validate_on_submit():
+        return 'Invalid form',400
+    uid=current_user.id
+    try:
+        seat=db.session.get(Seat,uid)
+        if seat:
+            previous=db.session.get(Duel,seat.duel_id)
+            if not expired(previous):
+                raise ValueError
+            release(previous,'expired')
+        duel=Duel(challenger=uid, recipient=uid, status='active',
+                  state=new_game([current_user]), updated=int(time.time()))
+        db.session.add(duel)
+        db.session.flush()
+        db.session.add(Seat(trainer_id=uid,duel_id=duel.id))
+        db.session.commit()
+    except (ValueError,IntegrityError,StaleDataError):
+        db.session.rollback()
+        flash('Finish your current match and check your lineup first.', 'warning')
+    return redirect(url_for('main.battle'))
+
+
+@main.route('/shop',methods=['GET','POST'])
+@login_required
+def shop():
+    form=FlaskForm()
+    wallet=account(current_user)
+    if request.method=='POST':
+        if not form.validate_on_submit():
+            return 'Invalid form',400
+        key=request.form.get('buy')
+        if key not in ITEMS or wallet[key]>=3 or wallet['coins']<ITEMS[key][1]:
+            flash('Check your balance and storage limit.', 'warning')
+        else:
+            wallet['coins']-=ITEMS[key][1]
+            wallet[key]+=1
+            current_user.progress=wallet
+            db.session.commit()
+            flash('Purchased '+ITEMS[key][0]+'.','success')
+        return redirect(url_for('main.shop'))
+    return render_template('shop.html',form=form,wallet=wallet,items=ITEMS)
+
+
+@main.post('/lineup/<int:member_id>')
+@login_required
+def arrange(member_id):
+    if not FlaskForm().validate_on_submit():
+        return 'Invalid form',400
+    team=lineup(current_user)
+    p=next((p for p in team if p.id==member_id),None)
+    if not p:
+        return 'Not on team',404
+    data=account(current_user)
+    names=[m.pokemon_name for m in team]
+    i=names.index(p.pokemon_name)
+    dest=request.form.get('position',type=int)
+    branch=request.form.get('evolve')
+    if branch:
+        stats=training(p,data)
+        if branch not in stats['paths'] or stats['level']<3 or branch in names:
+            flash('Requires level 3 and an evolution outside your current team.', 'warning')
+            return redirect(url_for('main.team'))
+        evolved=Catch.query.filter_by(pokemon_name=branch).first()
+        if not evolved:
+            info=lookup(branch)
+            if not info:
+                return redirect(url_for('main.team'))
+            evolved=Catch()
+            evolved.from_dict(info)
+            db.session.add(evolved)
+        current_user.caught_pokemon.remove(p)
+        current_user.caught_pokemon.append(evolved)
+        data['xp'][branch]=max(data['xp'].get(branch,0),data['xp'].pop(p.pokemon_name,0))
+        names[i]=branch
+        flash(f'{branch.title()} joined your team!', 'success')
+    elif dest is not None and 0<=dest<len(names):
+        names.insert(dest,names.pop(i))
+    else:
+        return 'Invalid slot',400
+    data['order']=names
+    current_user.progress=data
+    db.session.commit()
+    return redirect(url_for('main.team'))
+
+
+@main.app_errorhandler(StaleDataError)
+def retry_profile(error):
+    db.session.rollback()
+    flash('Your progress changed in another window. Please retry.', 'warning')
+    return redirect(url_for('main.home'))

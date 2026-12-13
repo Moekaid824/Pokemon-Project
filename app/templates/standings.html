@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% set title='Standings' %}
+{% block content %}
+<section class="hero"><div><small>Your record</small><h1>{{ mine.wins }} W · {{ mine.losses }} L · {{ mine.draws }} D</h1>
+<p>Classic scores and completed live matches count toward your record.</p></div>
+<a class="btn" href="{{ url_for('main.battle') }}">Go to battle →</a></section>
+<section class="panel">
+<h2>Leaderboard</h2>
+<p>Most wins first, then most draws, fewer losses and trainer number.</p>
+<table>
+  <thead><tr><th>#</th><th>Trainer</th><th>W</th><th>L</th><th>D</th></tr></thead>
+  <tbody>{% for r in board %}
+  <tr {% if current_user.id==r.id %}class="mine"{% endif %}><td>{{ loop.index }}</td><td>{{ r.avatar }} {{ r.name }} #{{ r.id }}{{ ' · You' if current_user.id==r.id }}</td>
+  <td>{{ r.wins }}</td><td>{{ r.losses }}</td><td>{{ r.draws }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+</section>
+{% endblock %}

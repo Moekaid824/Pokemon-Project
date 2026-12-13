@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% set title='Shop' %}
+{% block content %}
+<section class="hero"><div><small>Trainer shop</small><h1>{{ wallet.coins }} coins</h1>
+<p>Earn 40 coins for a multiplayer win or 15 for beating Coach Nova. Forfeits earn nothing.</p></div>
+<a class="btn" href="{{ url_for('main.team') }}">My team →</a></section>
+<div class="split">
+{% for key,item in items.items() %}
+<section class="panel">
+  <small>{{ wallet[key] }} / 3 owned</small><h2>{{ item[0] }}</h2><p>{{ item[2] }}</p>
+  <form method="post">{{ form.hidden_tag() }}
+    <button name="buy" value="{{ key }}" {% if wallet.coins<item[1] or wallet[key]>=3 %}disabled{% endif %}>
+    {{ 'Limit reached' if wallet[key]>=3 else 'Buy · ' ~ item[1] ~ ' coins' }}</button>
+  </form>
+</section>
+{% endfor %}
+</div>
+{% endblock %}

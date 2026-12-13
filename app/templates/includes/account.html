@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="panel auth">
+  <small>Trainer account</small><h1>{{ title }}</h1>
+  <form method="post">{{ form.hidden_tag() }}
+    {% for field in form if field.name not in ['csrf_token','submit_btn'] %}
+      {{ field.label }}{{ field() }}
+    {% endfor %}
+    <button>{{ action }}</button>
+  </form>
+  {% if request.endpoint=='auth.login' %}<p>New trainer? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+  {% elif request.endpoint=='auth.register' %}<p>Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>{% endif %}
+</section>
+{% endblock %}

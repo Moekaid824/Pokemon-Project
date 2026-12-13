@@ -2,3 +2,9 @@ my_venv
 __pycache__
 .env
 readme.txt
+.venv/
+instance/
+
+instance-backup*/
+*.db
+*.db-*

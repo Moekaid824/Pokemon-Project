@@ -1,0 +1,48 @@
+{% macro card(p,form,slot=0) %}
+{% set data=stats[p.id] if slot else {} %}
+<article class="card">
+  <div class="portrait">
+    <small>{{ 'Slot %02d'|format(slot) if slot else 'Recruit' }}</small>
+    <i class="ball"></i>
+    <img onerror="this.hidden=true" src="{{ p.front_shiny_url or url_for('static',filename='images/favicon.ico') }}" alt="{{ p.pokemon_name }}">
+  </div>
+  <div class="body">
+    <h2>{{ p.pokemon_name|replace('-',' ')|title }}</h2>
+    <div class="kinds">{{ types.get(p.pokemon_name,[])|join(' · ')|title }}</div>
+    <p>{{ p.ability_name|replace('-',' ')|title }} · {{ p.base_experience or 0 }} base XP</p>
+    {% if slot %}
+      <div class="level">Lv {{ data.level }} · {{ data.xp % 50 ~ ' / 50 XP' if data.level<20 else 'MAX' }}</div>
+      <progress max="50" value="{{ data.xp % 50 if data.level<20 else 50 }}"></progress>
+    {% endif %}
+    {% for label,value in [('HP',data.hp if slot else p.hp_stat),('Attack',data.attack if slot else p.attack_stat),('Defense',data.defense if slot else p.defense_stat)] %}
+      <div class="stat s{{ loop.index }}"><span>{{ label }}</span>
+        <div><i style="width:{{ [100,(value or 0)*100/255]|min }}%"></i></div><b>{{ value or 0 }}</b>
+      </div>
+    {% endfor %}
+    {% if slot %}
+      <form method="post" class="order" action="{{ url_for('main.arrange',member_id=p.id) }}">
+        {{ form.hidden_tag() }}
+        <select name="position" aria-label="Slot for {{ p.pokemon_name }}">
+          {% for other in team %}<option value="{{ loop.index0 }}" {{ 'selected' if loop.index==slot }}>Slot {{ loop.index }}</option>{% endfor %}
+        </select><button>Move</button>
+      </form>
+      {% if data.paths %}
+        <form method="post" action="{{ url_for('main.arrange',member_id=p.id) }}" onsubmit="return confirm('Evolve this team member permanently?')">
+          {{ form.hidden_tag() }}
+          {% for path in data.paths %}
+          <button class="gold" name="evolve" value="{{ path }}" {% if data.level<3 or path in team|map(attribute='pokemon_name')|list %}disabled{% endif %}>{{ 'Lv 3' if data.level<3 else 'Evolve' }} → {{ path|title }}</button>
+          {% endfor %}
+        </form>
+      {% endif %}
+      <form method="post" action="{{ url_for('main.team') }}" onsubmit="return confirm('Remove this Pokémon from your team?')">
+        {{ form.hidden_tag() }}
+        <button class="remove" name="remove_pokemon" value="{{ p.id }}">Remove</button>
+      </form>
+    {% else %}
+      <form method="post" action="{{ url_for('main.caught_pokemon',pokename=p.pokemon_name) }}">
+        {{ form.hidden_tag() }}<button>Catch Pokémon</button>
+      </form>
+    {% endif %}
+  </div>
+</article>
+{% endmacro %}
