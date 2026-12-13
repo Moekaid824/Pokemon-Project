@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% set title='League circuit' %}
+{% block content %}
+<section class="hero"><div><small>{{ progress.get('title','Rookie') }} · Level {{ card.level }}</small>
+<h1>League circuit</h1><p>{{ wins }} win{{ 's' if wins!=1 }} in {{ matches|length }} match{{ 'es' if matches|length!=1 }} · {{ progress.get('gym_badges',[])|length }}/3 badges · {{ progress.get('cups',0) }} cup{{ 's' if progress.cups!=1 }}</p></div>
+<a href="/trades" class="btn">Trade center →</a></section>
+{% macro enter(mode,label) %}
+<form action="/practice" method="post">{{ form.hidden_tag() }}<input type="hidden" name="mode" value="{{ mode }}"><button class="gold" {{ 'disabled' if ongoing or not ready }}>{{ label }}</button></form>
+{% endmacro %}
+{% if ongoing %}<p><a href="/battle">Return to your current match →</a></p>{% elif not ready %}<p><a href="/pokemon">Recruit a team member to enter →</a></p>{% endif %}
+<div class="gymgrid">
+{% for name,(leader,difficulty,bonus,badge) in gyms.items() %}
+<section class="gym venue-{{ name }}">{% include "includes/medallion.html" %}<small>{{ difficulty }} · {{ leader }}</small><h2>{{ name }} Gym</h2>
+<p>{{ '★' if badge in progress.get('gym_badges',[]) else '☆' }} {{ badge }} badge</p>
+<p>Rival bonus · {{ bonus }}</p>{{ enter(name,'Challenge ' ~ leader) }}</section>
+{% endfor %}
+</div>
+<div class="split">
+<section class="panel"><h2>Summit Cup</h2>
+<p>Four entrants · Solo elimination</p>
+<div class="bracket">
+<div>{% for pair in [('You','Scout Vale'),('Arden','Indigo')] %}
+<div class="round"><small>Semifinal {{ loop.index }}</small>
+{% for n in pair %}<b class="{{ 'advance' if progress.finalist and n in ('You',progress.finalist) }}">{{ n }}</b>{% endfor %}</div>
+{% endfor %}</div>
+<div class="round final"><small>Final</small><b>{{ 'You' if progress.finalist else 'Winner 1' }}</b><b>{{ progress.finalist or 'Winner 2' }}</b></div>
+</div>
+<p>{{ 'Win the final to lift the cup.' if progress.finalist else 'Win both rounds to earn a cup.' }} A loss or forfeit resets the bracket.</p>
+{{ enter('Cup','Play final' if progress.finalist else 'Start semifinal') }}</section>
+<section class="panel"><h2>Trainer settings</h2><form method="post">{{ form.hidden_tag() }}
+{% for key,options,label in [('title',titles,'Home title'),('venue',venues,'Home stadium')] %}
+<label>{{ label }}<select name="{{ key }}">{% for option in options %}<option {{ 'selected' if option==progress.get(key) }}>{{ option }}</option>{% endfor %}</select></label>
+{% endfor %}<p>Applies to practice, cup matches and challenges you send. Gyms have their own stadiums.</p><button>Save settings</button></form></section>
+</div>
+<section class="panel archive"><h2>Replay archive</h2>
+<ul>{% for d in archive %}<li><b>#{{ d.id }} · {{ d.state.event_mode }} {{ d.state.stage }}</b><a href="/replay/{{ d.id }}">Watch {{ d.state.frames|length-1 }} actions →</a></li>
+{% else %}<li>Finish a new match to save your first replay.</li>{% endfor %}</ul></section>
+{% endblock %}

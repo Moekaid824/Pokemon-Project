@@ -143,3 +143,14 @@ class Seat(db.Model):
     # Database uniqueness prevents simultaneous challenges involving one trainer.
     trainer_id = db.Column(db.Integer, db.ForeignKey('user.id'), primary_key=True)
     duel_id = db.Column(db.Integer, db.ForeignKey('duel.id'), nullable=False)
+
+
+class Trade(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    sender = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    receiver = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    offered = db.Column(db.String, nullable=False)
+    wanted = db.Column(db.String, nullable=False)
+    status = db.Column(db.String, nullable=False, default='pending')
+    version = db.Column(db.Integer, nullable=False, default=1)
+    __mapper_args__ = {'version_id_col': version}

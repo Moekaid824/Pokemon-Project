@@ -4,9 +4,10 @@
   <div class="portrait">
     <small>{{ 'Slot %02d'|format(slot) if slot else 'Recruit' }}</small>
     <i class="ball"></i>
-    <img onerror="this.hidden=true" src="{{ p.front_shiny_url or url_for('static',filename='images/favicon.ico') }}" alt="{{ p.pokemon_name }}">
+    <img onerror="this.hidden=true" src="{{ (portrait(progress,p) if slot else p.front_shiny_url) or url_for('static',filename='images/favicon.ico') }}" alt="{{ p.pokemon_name }}">
   </div>
   <div class="body">
+    {% set kind=progress.get('variants',{}).get(p.pokemon_name) if slot else p.variant %}{% if kind in ('Rare','Shiny') %}<b class="gem">✦ {{ kind }}</b>{% endif %}
     <h2>{{ p.pokemon_name|replace('-',' ')|title }}</h2>
     <div class="kinds">{{ types.get(p.pokemon_name,[])|join(' · ')|title }}</div>
     <p>{{ p.ability_name|replace('-',' ')|title }} · {{ p.base_experience or 0 }} base XP</p>

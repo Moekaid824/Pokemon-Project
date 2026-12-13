@@ -1,3 +1,4 @@
+from copy import deepcopy
 import re
 import unittest
 from unittest.mock import patch
@@ -349,3 +350,113 @@ class AppTest(unittest.TestCase):
         self.assertEqual((a['dealt'],b['taken'],a['kos'],a['mvp']),(100,100,1,'Muk'))
         self.assertEqual(b['dealt'],a['taken'])
         self.assertEqual(a['difficulty'],'Hard')
+
+    @patch('app.arena.randbelow',return_value=47)
+    def test_circuit_and_private_replay(self,roll):
+        self.single()
+        self.post('/circuit',title='Ace',venue='Aurora')
+        for index,mode in enumerate(['Harbor','Cup','Cup'],1):
+            self.post('/practice',mode=mode)
+            with self.app.app_context():
+                d=db.session.get(Duel,index)
+                self.assertEqual(d.state['venue'],'Harbor' if index==1 else 'Aurora')
+                if index>1:
+                    self.assertEqual(d.state['stage'],'Semifinal' if index==2 else 'Final')
+                state=deepcopy(d.state)
+                state['teams'][1][0]['hp']=1
+                d.state=state
+                db.session.commit()
+                version=d.version
+            self.assertEqual(self.client.get(f'/replay/{index}').status_code,404)
+            self.post(f'/battle/{index}/move',version=version,action='strike')
+            self.assertEqual(self.client.get(f'/replay/{index}').status_code,200)
+        with self.app.app_context():
+            data=db.session.get(User,1).progress
+            self.assertEqual(data['gym_badges'],['Tide'])
+            self.assertEqual(data['cups'],1)
+            self.assertNotIn('finalist',data)
+            frames=db.session.get(Duel,3).state['frames']
+            self.assertEqual(len(frames),2)
+            self.assertEqual(frames[-1]['teams'][1][0][1],0)
+        self.client=self.app.test_client()
+        self.signup('Observer')
+        self.assertEqual(self.client.get('/replay/1').status_code,404)
+
+    def test_trade_consent_and_expiry(self):
+        self.single()
+        self.post('/team',remove_pokemon=1)
+        first=self.client
+        self.client=second=self.app.test_client()
+        self.signup('Bob')
+        with self.app.app_context():
+            db.session.get(User,2).catch_pokemon(Catch(pokemon_name='muk',hp_stat=105))
+        self.post('/team',remove_pokemon=2)
+        self.client=first
+        args=dict(action='offer',trainer=2,give='pikachu',want='muk')
+        self.post('/trades',**args)
+        self.assertEqual(self.post('/trades',action='accept',offer=1).status_code,403)
+        self.post('/storage/1')
+        self.client=second
+        self.assertEqual(self.post('/trades',action='accept',offer=1).status_code,409)
+        self.client=first
+        self.post('/team',remove_pokemon=1)
+        self.post('/trades',**args)
+        self.client=second
+        self.assertIn(b'Trade complete',self.post('/trades',action='accept',offer=2).data)
+        self.assertEqual(self.post('/trades',action='accept',offer=2).status_code,409)
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User,1).progress['box'],['muk'])
+            self.assertEqual(db.session.get(User,2).progress['box'],['pikachu'])
+
+    @patch('app.blueprints.main.routes.requests.get')
+    def test_special_encounter(self,get):
+        self.signup('Tester')
+        get.return_value.json.return_value=dict(name='example',base_experience=100,
+            abilities=[dict(ability=dict(name='test'))],sprites=dict(front_default='a.png',front_shiny='b.png'),
+            stats=[dict(stat=dict(name=k),base_stat=50) for k in ['attack','defense','hp']])
+        with patch('app.blueprints.main.routes.secrets.randbelow',return_value=1):
+            self.assertIn(b'Shiny',self.post('/pokemon',encounter=1).data)
+        self.post('/caught_pokemon/example')
+        self.post('/caught_pokemon/example')
+        with self.app.app_context():
+            data=db.session.get(User,1).progress
+            self.assertEqual(data['coins'],60)
+            self.assertEqual(data['pictures']['example'],'b.png')
+
+    def test_private_gate(self):
+        from host import private_app
+        with patch.object(Config,'SQLALCHEMY_DATABASE_URI','sqlite://'):
+            client=private_app('invite').test_client()
+        url='https://league.test'
+        page=client.get('/auth/login',base_url=url)
+        self.assertEqual(page.status_code,403)
+        token=re.search(rb'name="csrf_token"[^>]*value="([^"]+)"',page.data)[1].decode()
+        for code,status in [('bad',403),('invite',302)]:
+            result=client.post('/join',base_url=url,data=dict(invite=code,csrf_token=token))
+            self.assertEqual(result.status_code,status)
+        self.assertEqual(client.get('/auth/login',base_url=url).status_code,200)
+
+    def test_storage_visibility_and_alerts(self):
+        self.single()
+        self.post('/team',remove_pokemon=1)
+        first=self.client
+        self.client=second=self.app.test_client()
+        self.signup('Bob')
+        with self.app.app_context():
+            db.session.get(User,2).catch_pokemon(Catch(pokemon_name='muk',hp_stat=105))
+        self.post('/team',remove_pokemon=2)
+        self.assertNotIn(b'value="pikachu"',self.client.get('/trades').data)
+        self.client=first
+        self.post('/trades',action='visibility',share='yes')
+        self.client=second
+        page=self.client.get('/trades').data
+        self.assertIn(b'value="pikachu"',page)
+        self.assertIn(b'HP 35',page)
+        self.post('/trades',action='offer',trainer=1,give='muk',want='pikachu')
+        self.assertEqual(second.get('/trades/updates').json['incoming'],0)
+        self.assertEqual(first.get('/trades/updates').json['incoming'],1)
+        self.client=first
+        self.post('/trades',action='decline',offer=1)
+        self.assertEqual(first.get('/trades/updates').json['incoming'],0)
+        self.post('/trades',action='visibility',share='no')
+        self.assertNotIn(b'value="pikachu"',second.get('/trades').data)

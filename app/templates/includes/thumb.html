@@ -1,0 +1,4 @@
+{% if name in data.seen and gallery.get(name) %}
+<img class="mini" loading="lazy" alt="" src="{{ gallery[name] }}">
+{% endif %}
+{% if data.get('variants',{}).get(name) in ('Rare','Shiny') %}<b class="gem">✦ {{ data.variants[name] }}</b>{% endif %}

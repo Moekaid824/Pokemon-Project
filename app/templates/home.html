@@ -2,10 +2,11 @@
 {% set title='Home' %}
 {% block content %}
 <section class="hero">
-  <div><small>Trainer #{{ current_user.id }} · Level {{ card.level }}</small><h1>Welcome, {{ current_user.first_name }}!</h1>
+  <div><small>{{ progress.get('title','Rookie') }} #{{ current_user.id }} · Level {{ card.level }}</small><h1>Welcome, {{ current_user.first_name }}!</h1>
   <p>{{ card.xp }} trainer XP · {{ card.coins }} coins · {{ team|length }}/5 active</p></div>
   <a class="btn" href="{{ url_for('main.team' if team else 'main.pokemon') }}">{{ 'View my team' if team else 'Recruit your first Pokémon' }} &nbsp; →</a>
 </section>
+<div class="rail">{% for p in team %}{% if portrait(progress,p) %}<img class="mini" src="{{ portrait(progress,p) }}" alt="{{ p.pokemon_name }}" title="{{ p.pokemon_name|title }}">{% endif %}{% endfor %}<a href="/circuit">League circuit →</a><a href="/trades">Trades →</a></div>
 <section class="panel milestones">
   <div class="claim">
     <div><h2>Trainer progress</h2>

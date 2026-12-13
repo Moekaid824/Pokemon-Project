@@ -2,8 +2,8 @@
   <a class="logo" href="{{ url_for('main.home') }}"><i class="ball"></i>Pokémon <em>League</em></a>
   {% if current_user.is_authenticated %}
     <div class="links">
-      {% for route,label in [('main.home','Home'),('main.pokemon','Recruit'),('main.team','My team'),('main.collection','Dex'),('main.battle','Battle'),('main.standings','Standings'),('main.shop','Shop')] %}
-        <a href="{{ url_for(route) }}" {% if request.endpoint == route %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% for route,label in [('main.home','Home'),('main.pokemon','Recruit'),('main.team','My team'),('main.collection','Dex'),('main.battle','Battle'),('main.circuit','Circuit'),('main.trades','Trades'),('main.standings','Standings'),('main.shop','Shop')] %}
+        <a href="{{ url_for(route) }}" {% if request.endpoint == route %}aria-current="page"{% endif %}>{{ label }}{% if route=='main.trades' %}<sup id="incoming" hidden></sup>{% endif %}</a>
       {% endfor %}
     </div>
     <div class="account"><a href="{{ url_for('auth.edit_profile') }}" title="Edit profile">{{ current_user.avatar or "🦊" }} <span>{{ current_user.first_name }} · </span>Profile</a>

@@ -15,7 +15,7 @@ def roster(trainer):
     team = []
     for p in lineup(trainer):
         stats = training(p,data)
-        team.append(dict(name=p.pokemon_name.title(), sprite=p.front_shiny_url,
+        team.append(dict(name=p.pokemon_name.title(), sprite=data.get('pictures',{}).get(p.pokemon_name) or p.front_shiny_url,
                          types=TYPES.get(p.pokemon_name, []), hp=stats['hp'],
                          maximum=stats['hp'], attack=stats['attack'],
                          defense=stats['defense'], level=stats['level']))

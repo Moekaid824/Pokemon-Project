@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% set title='Match replay' %}
+{% block content %}
+<section class="hero"><div><small>{{ match.state.event_mode }} · Arena #{{ match.id }}</small>
+<h1>You vs {{ other }}</h1><p>Final score · {{ match.state.scores[perspective] }} – {{ match.state.scores[1-perspective] }}</p></div><a class="btn" href="/circuit">All replays →</a></section>
+<section class="panel">
+<div class="playback"><button id="prev">Previous</button><button class="gold" id="play">Play</button><button id="next">Next</button></div>
+<input aria-label="Action" type="range" id="seek" min="0" value="0" max="{{ match.state.frames|length-1 }}">
+<p id="caption" aria-live="polite"></p>
+<div class="gymgrid">
+{% for label in ['You',other] %}<div class="gym {{ 'venue-Ember' if loop.index0 else 'venue-Harbor' }}"><h2>{{ label }}</h2><div class="lineup" data-side="{{ perspective if loop.first else 1-perspective }}"></div></div>{% endfor %}
+</div></section>
+<script type="application/json" id="frames">{{ match.state.frames|tojson }}</script>
+<script defer src="/static/replay.js"></script>
+{% endblock %}

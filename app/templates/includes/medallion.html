@@ -1,0 +1,36 @@
+{% set earned=badge in progress.get('gym_badges',[]) %}
+<div class="medals">
+<svg viewBox="0 0 100 100" role="img" aria-label="{{ leader }}">
+<defs><clipPath id="clip{{ name }}"><circle cx="50" cy="50" r="48"/></clipPath></defs>
+<g clip-path="url(#clip{{ name }})">
+<circle cx="50" cy="50" r="48" fill="#ffffff29"/>
+{% if name=='Harbor' %}
+<path fill="#16253d" d="M4 100Q8 70 50 69T96 100"/>
+<path fill="#ffbe81" d="M30 31H72L70 67Q49 95 30 64Z"/>
+<path fill="#28334c" d="M28 46L36 60L50 57L64 60L72 46L69 73L50 83L31 72Z"/>
+<path fill="#fff2cc" d="M28 37Q0 15 47 10Q90 8 76 32L65 40Z"/>
+<path fill="#19314d" d="M26 30L76 25Q85 41 30 42Z"/>
+<path fill="#ffdb56" d="M50 15L57 21L51 27L44 21Z"/>
+<path fill="#66e2eb" d="M25 70L49 86L76 70L66 100H35Z"/>
+{% elif name=='Aurora' %}
+<path fill="#281d4c" d="M16 94Q6 4 50 6Q95 6 84 91Z"/>
+<path fill="#ae68ef" d="M12 100Q18 65 50 69Q88 67 94 100"/>
+<path fill="#b46a54" d="M43 66H57V82H43Z M27 33H74Q74 71 50 74Q26 69 27 33"/>
+<path fill="#a4f1e1" d="M16 61Q8 5 51 7Q94 8 83 66L58 27Q51 42 16 61"/>
+<path fill="none" stroke="#ffe7af" stroke-width="3" d="M30 48H70M45 48a7 7 0 1 1-14 0a7 7 0 1 1 14 0M69 48a7 7 0 1 1-14 0a7 7 0 1 1 14 0"/>
+<path fill="#ffdb56" d="M49 8L55 19L49 30L43 19Z M22 55L27 65L22 75L17 65Z"/>
+{% else %}
+<path fill="#421c32" d="M12 100Q13 65 50 65Q89 65 90 100"/>
+<path fill="#e6975e" d="M29 31H73L70 59Q50 89 30 60Z"/>
+<path fill="#ff7633" d="M25 60L13 28L25 31L17 9L41 20L56 1L57 18L86 9L76 29L89 23L73 59L65 29L32 40Z"/>
+<path fill="#771832" d="M24 32L75 28L74 37L26 42Z"/>
+<path fill="#ffbf39" d="M21 69L55 80L77 68L67 88L37 89Z"/>
+{% endif %}
+<g fill="#16152b"><ellipse cx="38" cy="48" rx="2.4" ry="3.6"/><ellipse cx="62" cy="48" rx="2.4" ry="3.6"/></g>
+<path stroke="white" stroke-width="2.5" stroke-linecap="round" fill="none" d="M45 62Q51 66 56 61"/>
+</g></svg>
+<svg class="crest {{ 'won' if earned }}" viewBox="0 0 64 72" role="img" aria-label="{{ badge }} badge {{ 'earned' if earned else 'locked' }}">
+<path d="M8 0H24L48 36H32ZM56 0H40L16 36H32Z" fill="currentColor"/>
+<path d="M32 12L58 27V54L32 69L6 54V27Z" stroke="currentColor" stroke-width="4" fill="#15223e"/>
+<path fill="currentColor" d="{{ {'Harbor':'M13 46Q20 21 46 31Q31 31 32 43Q35 51 51 40Q34 67 13 46Z','Aurora':'M32 20L39 35L51 40L39 45L32 61L25 45L13 40L25 35Z','Ember':'M29 21Q55 40 41 54Q31 64 21 51Q15 44 24 33L26 41Q34 34 29 21Z'}[name] }}"/>
+</svg></div>

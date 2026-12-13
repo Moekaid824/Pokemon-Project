@@ -12,6 +12,7 @@
     </form>
     <form method="post">{{ form.hidden_tag() }}
       <button class="gold" name="encounter" value="1">Random encounter</button>
+      <p>Random encounters have a 20% chance of a special catch worth 10 extra coins. That includes a 5% shiny chance when alternate art exists.</p>
     </form>
     <p><a href="{{ url_for('main.team') }}">View my team →</a></p>
   </section>

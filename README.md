@@ -53,3 +53,13 @@ Stop the server and back up the instance folder outside the repository. Merge th
 - Battle offers Easy, Medium, Hard and Expert practice. Easy uses neutral moves with reduced stats. Medium mixes reliable and tactical plays. Hard favors effective status moves and healing. Expert can switch to improve a matchup. Difficulty changes the opponent's strength, not the rewards.
 - New result screens include direct damage dealt, damage taken including poison, knockouts and the team's MVP by knockouts then direct damage. Practice history keeps the latest 20 results visible separately. Older matches retain scores where recorded and cannot supply missing damage data.
 - Music plays a battle loop and separate victory and defeat themes. Turn on Music and interact with the page to enable browser audio.
+
+## League circuit
+
+Stop the server and back up the instance directory first. Run `python -m unittest` and then `python app.py` from the project root. The default SQLite database upgrades on launch.
+
+- Home shows your team. Use Circuit to set a title and home stadium, see your record, play three solo gyms and enter the four-entry Summit Cup. A semifinal win saves your spot until you play the final. Gym and cup matches count toward trainer progress and stay out of live standings.
+- Circuit saves action-by-action replays of newly completed matches for the participants. Older matches keep their existing summaries. Replays include HP, potions, guard and conditions. The archive grows with play.
+- Recruit offers special variants on random encounters. The last encounter in the current session sets the variant. Standard searches always return standard catches. Old catches keep their original artwork.
+- Dex displays known portraits. Open Trades and choose Share storage to let all trainers browse stored members. Refresh after another trainer enables sharing. Private storage uses an agreed species name. Incoming offers update automatically on visible tabs. Both trainers must be outside matches to accept. Returning an offered member to the active lineup expires the offer.
+- See [Online-Play.md](Online-Play.md) for optional private hosting.

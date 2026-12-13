@@ -35,12 +35,15 @@ def trainer_card(user):
     data = journal(user)
     rows = Duel.query.filter((Duel.challenger == user.id) | (Duel.recipient == user.id),
                              Duel.status == 'finished').all()
-    wins = solo = expert = 0
+    wins = solo = expert = live = 0
     for row in rows:
         scores = row.state.get('scores')
         side = int(row.challenger != user.id)
         if scores and scores[side] > scores[1-side]:
             wins += 1
+            live += int(not row.state.get('solo'))
+            if row.state.get('event_mode','Practice') != 'Practice':
+                continue
             solo += int(row.state.get('solo', False))
             expert += int(row.state.get('difficulty') == 'Expert')
     xp = 10*len(data['owned']) + 20*len(rows) + 30*wins
@@ -48,7 +51,7 @@ def trainer_card(user):
               ('Scout', 'See 10 species', len(data['seen']) >= 10),
               ('Collector', 'Collect 10 species', len(data['owned']) >= 10),
               ('Practice ace', 'Beat Nova', solo > 0),
-              ('Rival', 'Win a live match', wins > solo),
+              ('Rival', 'Win a live match', live > 0),
               ('Expert', 'Beat Nova on Expert', expert > 0)]
     return dict(xp=xp, level=1+xp//100, badges=badges, coins=data['coins'],
                 claimed=data.get('claim') == today(), seen=len(data['seen']), owned=len(data['owned']))
@@ -86,7 +89,7 @@ def report(duel, side):
     team = game['teams'][side]
     mvp = max(team,key=lambda p:(p.get('kos',0),p.get('dealt',0)))
     total = lambda key: sum(p.get(key,0) for p in team)
-    return dict(turns=game['round']-1, dealt=total('dealt'), taken=total('taken'),
+    return dict(mode=game.get('event_mode','Practice'),turns=game['round']-1, dealt=total('dealt'), taken=total('taken'),
                 kos=total('kos'), mvp=mvp['name'] if total('dealt') else '—',
                 tracked=game.get('tracking',False), difficulty=game.get('difficulty','Classic'),
                 scores=game['scores'], status=duel.status, id=duel.id)

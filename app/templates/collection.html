@@ -5,14 +5,14 @@
 <p>{{ data.seen|length }} seen · {{ data.owned|length }} caught · {{ stored|length }} in storage</p></div>
 <a class="btn" href="{{ url_for('main.pokemon') }}">Recruit →</a></section>
 <section class="panel">
-<h2>Storage</h2>
+<h2>Storage</h2><a href="/trades">Trade with a trainer →</a>
 {% if stored %}
 <p>Swapping keeps both members and their XP. Changes apply to your next match.</p>
 <div class="boxes">
 {% for name,p in stored.items() %}
 <form method="post" action="{{ url_for('main.restore', member_id=p.id) }}">
   {{ form.hidden_tag() }}
-  <strong>{{ name|title }}</strong> · Lv {{ 1 + data.xp.get(name,0)//50 }}
+  {% include "includes/thumb.html" %}<strong>{{ name|title }}</strong> · Lv {{ 1 + data.xp.get(name,0)//50 }}
   {% if team|length >= 5 %}
     <select name="slot" aria-label="Swap {{ name }} with">
     {% for other in team %}<option value="{{ loop.index0 }}">Swap with {{ other.pokemon_name|title }}</option>{% endfor %}
@@ -36,7 +36,7 @@
 <p>{{ total }} results · Counts include forms and past evolutions.</p>
 <div class="entries">
 {% for name in entries %}
-<div><strong>{{ name|replace('-',' ')|title }}</strong>
+<div>{% include "includes/thumb.html" %}<strong>{{ name|replace('-',' ')|title }}</strong>
 <span>{{ 'Caught' if name in data.owned else 'Seen' if name in data.seen else 'Unseen' }}</span>
 <p>{{ types.get(name,[])|join(' · ')|title }}</p></div>
 {% endfor %}

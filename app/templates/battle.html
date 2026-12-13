@@ -52,10 +52,10 @@
   {% set active=game.teams[side][0] %}
   {% set doses=game.get('potions',[2,2])[side] %}
 
-  <div class="matchhead"><small>Turn {{ game.round }} · {{ game.difficulty if game.solo and game.difficulty else '#' ~ duel.id }}</small>
+  <div class="matchhead"><small>{{ game.get('stage',game.get('venue','Harbor')) }} · Turn {{ game.round }} · {{ game.difficulty if game.solo and game.difficulty else '#' ~ duel.id }}</small>
     <output id="clock" data-remaining="{{ [0, game.deadline - server_time]|max if game.deadline is defined else -1 }}" data-bot="{{ 1 if game.solo and not mine else 0 }}">—</output>
   <h1>{{ 'Your turn' if mine else rival.first_name ~ '’s turn' }}</h1></div>
-  <div class="field">
+  <div class="field venue-{{ game.get('venue','Harbor') }}">
     {{ fighter(game.teams[side],current_user,true,mine) }}
     {{ fighter(game.teams[1-side],rival,false,mine) }}
     <b class="versus">VS</b>
@@ -109,6 +109,7 @@
         <button class="gold replay">Rematch {{ rival.first_name }}</button>
       </form>
     {% endif %}
+    {% if duel.state.frames %}<p><a href="/replay/{{ duel.id }}">Watch replay →</a> · <a href="/circuit">League circuit →</a></p>{% endif %}
     <a href="{{ url_for('main.standings') }}">View standings →</a>
   </section>
   {% else %}
@@ -161,11 +162,11 @@
     </section>
     <div>
       <section class="panel solo-log">
-        <h2>Practice history</h2>
-        <p>Last 20 practice matches · Your score comes first.</p>
+        <h2>Solo history</h2>
+        <p>Last 20 solo matches · Your score comes first.</p>
         {% for match in solos if match %}
         <details>
-          <summary>#{{ match.id }} · {{ match.difficulty }} · {{ 'Win' if match.scores[0]>match.scores[1] else 'Loss' }} · {{ match.scores[0] }} : {{ match.scores[1] }}</summary>
+          <summary>#{{ match.id }} · {{ match.mode }} · {{ match.difficulty }} · {{ 'Win' if match.scores[0]>match.scores[1] else 'Loss' }} · {{ match.scores[0] }} : {{ match.scores[1] }}</summary>
           <p>{{ match.turns }} turns{{ ' · Forfeit' if match.status=='forfeit' }}{% if match.tracked %} · {{ match.dealt }} dealt · {{ match.taken }} taken · {{ match.kos }} KOs · MVP {{ match.mvp }}{% else %} · No damage record{% endif %}</p>
         </details>
         {% else %}<p>No practice matches yet.</p>{% endfor %}

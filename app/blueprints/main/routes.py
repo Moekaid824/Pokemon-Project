@@ -6,7 +6,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 from app.arena import TYPES, roster, moves, resolve, choose, records
 from app.training import account, lineup, training, supply, award, ITEMS
-from app.models import Duel, Seat
+from app.models import Duel, Seat, Trade
+from app.circuit import GYMS, VENUES, TITLES, snapshot, prepare, honor, trade_pair, retire_offers, portrait
+from flask import abort, session
 from app.league import (DIFFICULTIES, discover, journal, opponents_for,
                         report, today, trainer_card)
 
@@ -49,7 +51,8 @@ def lookup(name):
         return dict(pokemon_name=data['name'],
                     ability_name=data['abilities'][0]['ability']['name'],
                     base_experience=data['base_experience'],
-                    front_shiny_url=data['sprites'].get('front_shiny') or data['sprites']['front_default'],
+                    front_shiny_url=data['sprites'].get('front_default') or data['sprites'].get('front_shiny'),
+                    shiny=data['sprites'].get('front_shiny'),
                     attack_stat=stats['attack'], hp_stat=stats['hp'], defense_stat=stats['defense'])
     except (requests.RequestException, ValueError, TypeError, KeyError, IndexError, AttributeError):
         flash('Could not load Pokémon data. Please try again.', 'danger')
@@ -64,6 +67,19 @@ def pokemon():
     else:
         info = lookup(form.name.data) if form.validate_on_submit() else None
     if info:
+        variant='Standard'
+        if request.form.get('encounter'):
+            roll=secrets.randbelow(100)
+            if roll<5 and info['shiny']:
+                variant='Shiny'
+                info['front_shiny_url']=info['shiny']
+            elif roll<20:
+                variant='Rare'
+        info['variant']=variant
+        session['find']=[current_user.id,info['pokemon_name'],variant]
+        progress=account(current_user)
+        progress.setdefault('seen_art',{})[info['pokemon_name']]=info['front_shiny_url']
+        current_user.progress=progress
         discover(current_user, [info['pokemon_name']])
         db.session.commit()
     return render_template('pokemon.html', form=form, pokemon_info=info)
@@ -78,14 +94,24 @@ def caught_pokemon(pokename):
     if info := lookup(pokename):
         name = info['pokemon_name']
         data = journal(current_user)
+        found=session.pop('find',None)
+        variant=found[2] if found and found[:2]==[current_user.id,name] else 'Standard'
         if name in data['box']:
             flash('Already in storage. Open your collection to add it to the team.', 'warning')
         elif any(member.pokemon_name == name for member in team):
             flash(f'{name.title()} is already on your team.', 'warning')
         else:
-            member = Catch.query.filter_by(pokemon_name=name).first() or Catch()
-            member.from_dict(info)
+            member = Catch.query.filter_by(pokemon_name=name).first()
+            if member is None:
+                member = Catch()
+                member.from_dict(info)
             db.session.add(member)
+            data.setdefault('variants',{})[name]=variant
+            data.setdefault('pictures',{})[name]=info['shiny'] if variant=='Shiny' else info['front_shiny_url']
+            if variant!='Standard':
+                data['coins']+=10
+                flash(f'{variant} catch · +10 coins!', 'success')
+            current_user.progress=data
             discover(current_user, [name], caught=True)
             if len(team) >= TEAM_LIMIT:
                 data=account(current_user)
@@ -180,7 +206,7 @@ def signal(duel):
     side = user_side(duel)
     rival = db.session.get(User, duel.challenger if side else duel.recipient).first_name
     if duel.state.get('solo'):
-        rival='Coach Nova'
+        rival=duel.state.get('coach','Coach Nova')
     if expired(duel):
         message = 'Challenge expired'
     elif duel.status == 'pending':
@@ -189,7 +215,7 @@ def signal(duel):
         message = f'Your turn against {rival}' if side == duel.state['turn'] else f"Waiting for {rival} to move"
     elif duel.state.get('solo'):
         a,b=duel.state['scores']
-        message=f'You {"won" if a>b else "lost"} against Nova · {a} : {b}'
+        message=f'You {"won" if a>b else "lost"} against {rival} · {a} : {b}'
     elif duel.result_id:
         match = db.session.get(Battle, duel.result_id)
         a, b = match.attacker_score, match.defender_score
@@ -207,7 +233,7 @@ def battle_context():
         return {}
     duel = last_duel()
     token, message = signal(duel)
-    return dict(token=token, message=message, duel=duel, types=TYPES,
+    return dict(progress=account(current_user), portrait=portrait, token=token, message=message, duel=duel, types=TYPES,
                 ongoing=bool(duel and not expired(duel) and duel.status in ('pending','active')),
                 history=results() if request.endpoint in ('main.battle','main.home') else [])
 
@@ -280,7 +306,7 @@ def battle():
     result = db.session.get(Battle, duel.result_id) if duel and duel.result_id else None
     won = bool(result and ((result.attacker_score > result.defender_score) != bool(side)))
     if duel and duel.state.get('solo'):
-        rival=dict(first_name='Coach Nova',avatar='🤖')
+        rival=dict(first_name=duel.state.get('coach','Coach Nova'),avatar='🤖')
         if 'scores' in duel.state:
             a,b=duel.state['scores']
             won=a>b
@@ -300,6 +326,10 @@ def finish(duel, state, surrender):
     for i,uid in enumerate([duel.challenger] if solo else [duel.challenger,duel.recipient]):
         rewards.append(award(db.session.get(User,uid),state['teams'][i],scores[i]>scores[1-i],solo)
                        if surrender is None else 'No rewards for forfeits')
+    if solo:
+        honor(state,db.session.get(User,duel.challenger),scores[0]>scores[1])
+    if surrender is not None:
+        snapshot(state,'Forfeit · '+('Challenger' if surrender==0 else 'Opponent')+' withdrew.')
     state.update(scores=scores,rewards=rewards)
     duel.state=state
     if solo:
@@ -349,6 +379,7 @@ def apply_action(duel, action):
             ended=resolve(state,action)
             if late and not bot:
                 state['log'][0]='Time up · '+state['log'][0]
+            snapshot(state,state['log'][0])
             state['deadline']=time.time()+30
             if ended:
                 finish(duel,state,None)
@@ -384,7 +415,7 @@ def user_side(duel):
     return int(duel.challenger != current_user.id)
 
 
-def new_game(users, difficulty='Medium'):
+def new_game(users, difficulty='Medium', event='Practice'):
     teams = [roster(user) for user in users]
     solo = len(users)==1
     if not all(teams):
@@ -397,8 +428,10 @@ def new_game(users, difficulty='Medium'):
         supplies.append(0 if difficulty=='Easy' else 2)
     for side, user in enumerate(users):
         discover(user,[p['name'].lower() for p in teams[1-side]])
-    return dict(turn=0 if solo else 1, teams=teams, round=1, log=[], solo=solo,
+    state=dict(turn=0 if solo else 1, teams=teams, round=1, log=[], solo=solo,
                 tracking=True, difficulty=difficulty if solo else None, potions=supplies, deadline=time.time()+30)
+    prepare(state,users[0],event if solo else 'Live',account(users[0]).get('venue'))
+    return state
 
 
 @main.post('/practice')
@@ -414,8 +447,17 @@ def practice():
             if not expired(previous):
                 raise ValueError
             release(previous,'expired')
+        event=request.form.get('mode','Practice')
+        if event in GYMS:
+            difficulty=GYMS[event][1]
+        elif event=='Cup':
+            difficulty='Expert' if account(current_user).get('finalist') else 'Hard'
+        elif event=='Practice':
+            difficulty=request.form.get('difficulty','Medium')
+        else:
+            abort(400)
         duel=Duel(challenger=uid, recipient=uid, status='active',
-                  state=new_game([current_user],request.form.get('difficulty','Medium')), updated=int(time.time()))
+                  state=new_game([current_user],difficulty,event), updated=int(time.time()))
         db.session.add(duel)
         db.session.flush()
         db.session.add(Seat(trainer_id=uid,duel_id=duel.id))
@@ -477,6 +519,8 @@ def arrange(member_id):
         current_user.caught_pokemon.remove(p)
         current_user.caught_pokemon.append(evolved)
         data['xp'][branch]=max(data['xp'].get(branch,0),data['xp'].pop(p.pokemon_name,0))
+        data.setdefault('pictures',{})[branch]=evolved.front_shiny_url
+        data.setdefault('variants',{})[branch]='Standard'
         names[i]=branch
         data['owned']=sorted(set(data['owned'])|{branch})
         data['seen']=sorted(set(data['seen'])|{branch})
@@ -531,7 +575,10 @@ def collection():
     indices = {'seen':seen,'caught':names,'missing':set(TYPES)-seen,'all':set(TYPES)|seen}
     selected = [name for name in sorted(indices.get(category,seen)) if query in name]
     page = max(1,request.args.get('page',1,type=int))
-    return render_template('collection.html', team=team, stored=stored, data=data,
+    gallery=dict(data.get('seen_art',{}))
+    for member in Catch.query.filter(Catch.pokemon_name.in_(seen)):
+        gallery[member.pokemon_name]=portrait(data,member)
+    return render_template('collection.html', gallery=gallery, team=team, stored=stored, data=data,
                            entries=selected[(page-1)*36:page*36], total=len(selected),
                            page=page, category=category, query=query, form=FlaskForm())
 
@@ -556,6 +603,7 @@ def restore(member_id):
         current_user.caught_pokemon.remove(team[slot])
     else:
         names.append(member.pokemon_name)
+    retire_offers(current_user.id,member.pokemon_name)
     data['box'].remove(member.pokemon_name)
     data['order'] = names
     current_user.progress = data
@@ -563,3 +611,128 @@ def restore(member_id):
     db.session.commit()
     flash(f'{member.pokemon_name.title()} joined your team.', 'success')
     return redirect(url_for('main.team'))
+
+
+@main.route('/circuit',methods=['GET','POST'])
+@login_required
+def circuit():
+    form=FlaskForm()
+    if request.method=='POST':
+        if not form.validate_on_submit():
+            abort(400)
+        title,venue=request.form.get('title'),request.form.get('venue')
+        if title not in TITLES or venue not in VENUES:
+            abort(400)
+        data=account(current_user)
+        data.update(title=title,venue=venue)
+        current_user.progress=data
+        db.session.commit()
+        flash('Trainer settings saved. Stadium changes apply to your next match.', 'success')
+        return redirect(url_for('main.circuit'))
+    uid=current_user.id
+    rows=Duel.query.filter((Duel.challenger==uid)|(Duel.recipient==uid),
+                           Duel.status.in_(['finished','forfeit'])).order_by(Duel.id.desc()).all()
+    matches=[report(row,user_side(row)) for row in rows if row.state.get('scores')]
+    return render_template('circuit.html',form=form,gyms=GYMS,venues=VENUES,titles=TITLES,
+        card=trainer_card(current_user),matches=matches,archive=[d for d in rows if d.state.get('frames')],
+        wins=sum(d.state['scores'][user_side(d)]>d.state['scores'][1-user_side(d)]
+                 for d in rows if d.state.get('scores')),ready=bool(lineup(current_user)))
+
+
+@main.get('/replay/<int:match_id>')
+@login_required
+def replay(match_id):
+    duel=db.get_or_404(Duel,match_id)
+    if current_user.id not in (duel.challenger,duel.recipient) or not duel.state.get('frames') or duel.status=='active':
+        abort(404)
+    side=user_side(duel)
+    rival=duel.state.get('coach','Coach Nova') if duel.state['solo'] else db.session.get(
+        User,duel.challenger if side else duel.recipient).first_name
+    return render_template('replay.html',match=duel,perspective=side,other=rival)
+
+
+@main.route('/trades',methods=['GET','POST'])
+@login_required
+def trades():
+    uid=current_user.id
+    form=FlaskForm()
+    if request.method=='POST':
+        if not form.validate_on_submit():
+            abort(400)
+        action=request.form.get('action')
+        if action=='visibility':
+            data=journal(current_user)
+            data['show_box']=request.form.get('share')=='yes'
+            current_user.progress=data
+            db.session.commit()
+            flash('Storage visibility saved.', 'success')
+            return redirect(url_for('main.trades'))
+        if action=='offer':
+            target=db.get_or_404(User,request.form.get('trainer',type=int))
+            give=request.form.get('give','')
+            want=request.form.get('want','').strip().lower()
+            if not trade_pair(current_user,target,give,want):
+                flash('Both species must be in storage and new to the receiving lineups.', 'warning')
+            elif Trade.query.filter_by(sender=uid,receiver=target.id,offered=give,wanted=want,status='pending').first():
+                flash('This offer is already pending.', 'warning')
+            else:
+                db.session.add(Trade(sender=uid,receiver=target.id,offered=give,wanted=want))
+                flash('Trade offered.', 'trade-sent')
+        else:
+            offer=db.get_or_404(Trade,request.form.get('offer',type=int))
+            if offer.status!='pending':
+                abort(409)
+            if uid==offer.sender and action=='cancel':
+                offer.status='cancelled'
+            elif uid==offer.receiver and action=='decline':
+                offer.status='declined'
+            elif uid==offer.receiver and action=='accept':
+                sender=db.session.get(User,offer.sender)
+                if any(db.session.get(Seat,k) for k in (uid,sender.id)):
+                    flash('Finish active matches or cancel challenges before accepting.', 'warning')
+                elif trade_pair(sender,current_user,offer.offered,offer.wanted,True):
+                    offer.status='accepted'
+                    retire_offers(uid,offer.wanted)
+                    retire_offers(sender.id,offer.offered)
+                    flash('Trade complete. Check Dex storage.', 'success')
+                else:
+                    offer.status='expired'
+            else:
+                abort(403)
+        db.session.commit()
+        return redirect(url_for('main.trades'))
+    offers=Trade.query.filter((Trade.receiver==uid)|(Trade.sender==uid)).order_by(Trade.id.desc()).all()
+    people={u.id:u for u in User.query.order_by(User.id)}
+    others=[k for k in people if k!=uid]
+    selected=request.args.get('trainer',type=int)
+    if selected not in others:
+        selected=others[0] if others else None
+    mine=journal(current_user)
+    peer=journal(people[selected]) if selected else {}
+    visible=peer.get('box',[]) if peer.get('show_box') else []
+    names=set(mine['box'])|set(visible)
+    for offer in offers:
+        if offer.status=='pending':
+            names.update([offer.offered,offer.wanted])
+    members={p.pokemon_name:p for p in Catch.query.filter(Catch.pokemon_name.in_(names))}
+    def preview(owner,name):
+        member=members.get(name)
+        if not member:
+            return dict(name=name)
+        data=account(people[owner])
+        # Compare portable stats, excluding each trainer's permanent kit.
+        stats=training(member,dict(data,kit=0))
+        return dict(name=name,image=portrait(data,member),kind=data.get('variants',{}).get(name),**stats)
+    return render_template('trades.html',form=form,offers=offers,box=mine['box'],selected=selected,
+                           visible=visible,preview=preview,sharing=peer.get('show_box'),
+                           users={k:u.first_name for k,u in people.items()})
+
+
+@main.get('/trades/updates')
+@login_required
+def trade_updates():
+    uid=current_user.id
+    rows=Trade.query.with_entities(Trade.id,Trade.version,Trade.receiver,Trade.status).filter(
+        (Trade.receiver==uid)|(Trade.sender==uid)).all()
+    return dict(incoming=sum(r.receiver==uid and r.status=='pending' for r in rows),
+                revision=sum(r.version for r in rows)),200,{'Cache-Control':'no-store'}

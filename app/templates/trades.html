@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% set title='Trade center' %}
+{% macro tile(id,name) %}
+{% set p=preview(id,name) %}
+<span class="specimen">
+{% if p.image %}<img loading="lazy" class="mini" alt="" src="{{ p.image }}">{% endif %}
+<strong>{{ name|title }}</strong>
+{% if p.level %}<span>Lv {{ p.level }} · {{ p.xp }} XP{% if p.kind and p.kind!='Standard' %} · ✦ {{ p.kind }}{% endif %}</span>
+<span>HP {{ p.hp }} · ATK {{ p.attack }} · DEF {{ p.defense }}</span>{% endif %}
+</span>
+{% endmacro %}
+{% block content %}
+<div role="status" id="trade-result"></div>
+<section class="hero"><div><small>Trainer exchange</small><h1>Trade center</h1><p>XP and variants travel with each member. Stats exclude trainer kits.</p></div><a class="btn" href="/collection">Storage →</a></section>
+<section class="panel exchange">
+<form method="post" class="visibility">{{ form.hidden_tag() }}
+<input type="hidden" name="share" value="{{ 'no' if progress.show_box else 'yes' }}">
+<span>{{ 'All trainers can browse your storage.' if progress.show_box else 'Your storage is private. Share it so other trainers can browse your stored members.' }}</span>
+<button name="action" value="visibility">{{ 'Make private' if progress.show_box else 'Share storage' }}</button></form>
+{% if selected and box %}
+<form method="get"><label>Trade with<select name="trainer" onchange="this.form.submit()">{% for id,name in users.items() if id!=current_user.id %}<option value="{{ id }}" {{ 'selected' if id==selected }}>{{ name }} #{{ id }}</option>{% endfor %}</select></label><noscript><button>View</button></noscript></form>
+<form method="post">{{ form.hidden_tag() }}<input type="hidden" name="trainer" value="{{ selected }}">
+<div class="pair">
+{% for key,label,names,owner in [('give','You give',box,current_user.id),('want','You receive',visible,selected)] %}
+<div><h3>{{ label }}</h3><div class="choices">
+{% for name in names %}
+<label><input type="radio" name="{{ key }}" value="{{ name }}" required {{ 'checked' if names|length==1 }}>{{ tile(owner,name) }}</label>
+{% else %}{% if sharing %}<p>This trainer has no stored members.</p>{% else %}<p>Private storage. Ask for the exact name or have the trainer select Share storage, then refresh.</p><input name="want" required aria-label="Requested species" placeholder="Agreed species name">{% endif %}{% endfor %}
+</div></div>{% endfor %}</div>
+<button class="gold" name="action" value="offer" {{ 'disabled' if sharing and not visible }}>Send offer</button></form>
+{% else %}<p>You need a stored member and another trainer to send an offer.</p>{% endif %}</section>
+<section class="panel archive" id="offers" data-revision="{{ offers|sum(attribute='version') }}"><h2>Offers</h2>
+{% for o in offers %}{% set sent=o.sender==current_user.id %}
+<form method="post" data-trade="{{ o.id }}" data-state="{{ o.status }}" data-peer="{{ users[o.receiver if sent else o.sender] }}" data-received="{{ (o.wanted if sent else o.offered)|title }}">{{ form.hidden_tag() }}<input type="hidden" name="offer" value="{{ o.id }}">
+<b>{{ 'To' if sent else 'From' }} {{ users[o.receiver if sent else o.sender] }} #{{ o.receiver if sent else o.sender }} · {{ o.status|title }}</b>
+{% if o.status=='pending' %}
+<div class="pair"><div>You give{{ tile(current_user.id,o.offered if sent else o.wanted) }}</div><div>You receive{{ tile(o.receiver if sent else o.sender,o.wanted if sent else o.offered) }}</div></div>
+{% for act in (['cancel'] if sent else ['accept','decline']) %}<button name="action" value="{{ act }}">{{ act|title }}</button>{% endfor %}
+{% else %}<p>{{ (o.offered if sent else o.wanted)|title }} ↔ {{ (o.wanted if sent else o.offered)|title }}</p>{% endif %}</form>
+{% else %}<p>No offers yet.</p>{% endfor %}</section>
+{% endblock %}
