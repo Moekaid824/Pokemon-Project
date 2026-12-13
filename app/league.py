@@ -93,3 +93,28 @@ def report(duel, side):
                 kos=total('kos'), mvp=mvp['name'] if total('dealt') else '—',
                 tracked=game.get('tracking',False), difficulty=game.get('difficulty','Classic'),
                 scores=game['scores'], status=duel.status, id=duel.id)
+
+
+# Daily tasks use the same UTC boundary as the daily login reward.
+QUESTS = {
+    'finish': ('Finish a match', 1, 3),
+    'kos': ('Score three knockouts', 3, 5),
+    'gym': ('Win a gym match', 1, 7),
+}
+
+
+def quest_log(data):
+    log = data.get('quests', {})
+    return log if log.get('date') == today() else {'date': today(), 'claimed': []}
+
+
+def track_match(user, state, side):
+    from .circuit import GYMS
+    data = account(user)
+    log = quest_log(data)
+    counts = dict(finish=1, kos=sum(p.get('kos', 0) for p in state['teams'][side]),
+                  gym=int(state.get('event_mode') in GYMS and state['scores'][side] > state['scores'][1-side]))
+    for key, amount in counts.items():
+        log[key] = min(QUESTS[key][1], log.get(key, 0) + amount)
+    data['quests'] = log
+    user.progress = data

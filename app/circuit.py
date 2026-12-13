@@ -82,6 +82,11 @@ def prepare(state,user,event,venue):
         for p in rivals:
             p[stat]=round(p[stat]*1.1)
             p['hp']=p['maximum']
+    elif event=='Crown':
+        state.update(coach='Champion Iris Vale',stage='Championship',venue='Aurora')
+        state['potions'][1]=3
+        for p in rivals:
+            p['maximum'] = p['hp'] = round(1.1*p['maximum'])
     elif event=='Cup':
         rival=data.get('finalist')
         state.update(coach=rival or 'Scout Vale',stage='Final' if rival else 'Semifinal',
@@ -94,6 +99,9 @@ def honor(state,user,won):
     mode=state.get('event_mode')
     if mode in GYMS and won:
         data['gym_badges']=sorted(set(data.get('gym_badges',[]))|{state['badge']})
+    if mode=='Crown' and won:
+        data['title']='Champion'
+        data['championships']=data.get('championships',0)+1
     if mode=='Cup':
         if state['stage']=='Final':
             data.pop('finalist',None)

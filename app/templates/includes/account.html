@@ -2,9 +2,12 @@
 {% block content %}
 <section class="panel auth">
   <small>Trainer account</small><h1>{{ title }}</h1>
+  {% if card %}<section class="record"><h2>{{ current_user.avatar or '🦊' }} {{ current_user.first_name }} · {{ progress.get('title','Rookie') }}</h2>
+  <p>Level {{ card.level }} · {{ card.owned }} caught · {{ progress.get('gym_badges',[])|length }}/3 gym badges</p>
+  <p>{{ wins }}/{{ total }} completed duels won · {{ ((100*wins/total)|round|int) ~ '%' if total else 'No record yet' }}</p><a href="/circuit">Titles and replays →</a></section>{% endif %}
   <form method="post">{{ form.hidden_tag() }}
     {% for field in form if field.name not in ['csrf_token','submit_btn'] %}
-      {{ field.label }}{{ field() }}
+      {{ field.label }}{{ field(autocomplete={'first_name':'given-name','last_name':'family-name','email':'email','password':'current-password' if request.endpoint=='auth.login' else 'new-password','confirm_password':'new-password'}.get(field.name,'off')) }}
     {% endfor %}
     <button>{{ action }}</button>
   </form>

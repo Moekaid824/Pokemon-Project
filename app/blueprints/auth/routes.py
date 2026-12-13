@@ -94,4 +94,10 @@ def edit_profile():
            flash('Profile Updated!', 'success')
            return redirect(url_for('main.home'))
 
-    return render_template('edit_profile.html', form=form)
+    from app.league import trainer_card
+    from app.models import Duel
+    games=Duel.query.filter((Duel.challenger==current_user.id)|(Duel.recipient==current_user.id),
+                            Duel.status=='finished').all()
+    scored=[(g.state['scores'],int(g.challenger!=current_user.id)) for g in games if g.state.get('scores')]
+    wins=sum(s[i]>s[1-i] for s,i in scored)
+    return render_template('edit_profile.html',form=form,card=trainer_card(current_user),wins=wins,total=len(scored))

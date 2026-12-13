@@ -4,13 +4,16 @@ from pathlib import Path
 
 PATHS = json.loads(Path(__file__).with_name('paths.json').read_text())
 ITEMS = {
+    'stone': ('Evolution stone', 55, 'Evolve an eligible level 2 member early. Level 3 evolutions stay free.'),
     'reserve': ('Extra potion', 30, 'Adds one potion to your next match. Up to three in storage.'),
     'kit': ('Training kit', 65, 'Permanent +2 attack and defense for the team. Up to three upgrades.'),
 }
 
 
 def account(user):
-    return deepcopy(user.progress or dict(coins=50, reserve=0, kit=0, xp={}, order=[]))
+    data = deepcopy(user.progress or dict(coins=50, reserve=0, kit=0, xp={}, order=[]))
+    data.setdefault('stone', 0)
+    return data
 
 
 def lineup(user):

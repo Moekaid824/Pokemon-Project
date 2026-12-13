@@ -15,6 +15,11 @@
 <p>Rival bonus · {{ bonus }}</p>{{ enter(name,'Challenge ' ~ leader) }}</section>
 {% endfor %}
 </div>
+<section class="panel crown">
+<div><small>Final challenge</small><h2>League championship</h2>
+<p>{{ progress.get('gym_badges',[])|length }}/3 gym badges · {{ 'Cup secured' if progress.cups else 'Win the Summit Cup' }} · {{ progress.get('championships',0) }} titles</p></div>
+{% if progress.get('gym_badges',[])|length==3 and progress.cups %}{{ enter('Crown','Challenge the champion') }}
+{% else %}<strong>Collect all three badges and a cup to unlock.</strong>{% endif %}</section>
 <div class="split">
 <section class="panel"><h2>Summit Cup</h2>
 <p>Four entrants · Solo elimination</p>

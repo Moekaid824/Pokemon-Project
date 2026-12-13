@@ -10,11 +10,12 @@
   <a class="btn" href="{{ url_for('main.battle' if team else 'main.pokemon') }}">{{ 'Go to battle' if team else 'Recruit Pokémon' }} &nbsp; →</a>
 </section>
 <div class="teamnote"><a href="{{ url_for('main.shop') }}">{{ wallet.coins }} coins · Shop →</a>
-  <span><a href="{{ url_for('main.collection') }}">Storage &amp; Pokédex →</a> Slot 1 leads. Each 50 XP adds a level. Eligible evolutions unlock at level 3.</span></div>
+  <span><a href="{{ url_for('main.collection') }}">Storage &amp; Pokédex →</a> Drag portraits or use Move. Each level takes 50 XP.</span></div>
 <div class="cards">
   {% for member in team %}{{ card(member,form,loop.index) }}{% endfor %}
   {% for n in range(team|length+1,6) %}
     <a class="empty" href="{{ url_for('main.pokemon') }}"><small>Slot {{ '%02d'|format(n) }}</small><b>+</b>Recruit Pokémon</a>
   {% endfor %}
 </div>
+<p class="teamhint">The lead starts each match. Check Moves for base accuracy and effects. Eligible members evolve at level 2 with a stone or at level 3 for free.</p>
 {% endblock %}

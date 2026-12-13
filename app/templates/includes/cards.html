@@ -2,7 +2,7 @@
 {% set data=stats[p.id] if slot else {} %}
 <article class="card">
   <div class="portrait">
-    <small>{{ 'Slot %02d'|format(slot) if slot else 'Recruit' }}</small>
+    <small>{{ 'Slot %02d'|format(slot) if slot else 'Recruit' }}{{ ' · Lead' if slot==1 }}</small>
     <i class="ball"></i>
     <img onerror="this.hidden=true" src="{{ (portrait(progress,p) if slot else p.front_shiny_url) or url_for('static',filename='images/favicon.ico') }}" alt="{{ p.pokemon_name }}">
   </div>
@@ -13,7 +13,7 @@
     <p>{{ p.ability_name|replace('-',' ')|title }} · {{ p.base_experience or 0 }} base XP</p>
     {% if slot %}
       <div class="level">Lv {{ data.level }} · {{ data.xp % 50 ~ ' / 50 XP' if data.level<20 else 'MAX' }}</div>
-      <progress max="50" value="{{ data.xp % 50 if data.level<20 else 50 }}"></progress>
+      <progress aria-label="XP toward next level" max="50" value="{{ data.xp % 50 if data.level<20 else 50 }}"></progress>
     {% endif %}
     {% for label,value in [('HP',data.hp if slot else p.hp_stat),('Attack',data.attack if slot else p.attack_stat),('Defense',data.defense if slot else p.defense_stat)] %}
       <div class="stat s{{ loop.index }}"><span>{{ label }}</span>
@@ -21,6 +21,11 @@
       </div>
     {% endfor %}
     {% if slot %}
+      <details class="moveset"><summary>Moves <span>4</span></summary>
+      {% for key,move in move_sets[p.pokemon_name].items() %}
+      <div><b>{{ move.label }}</b><span>{{ move.kind|title }} · {{ move.accuracy }}% hit</span>
+      <span>{{ 'Halves incoming damage' if key=='guard' else (move.crit|string) ~ '% crit' }}{% if move.status %} · {{ move.status }} 30%{% endif %}</span></div>
+      {% endfor %}</details>
       <form method="post" class="order" action="{{ url_for('main.arrange',member_id=p.id) }}">
         {{ form.hidden_tag() }}
         <select name="position" aria-label="Slot for {{ p.pokemon_name }}">
@@ -28,14 +33,16 @@
         </select><button>Move</button>
       </form>
       {% if data.paths %}
-        <form method="post" action="{{ url_for('main.arrange',member_id=p.id) }}" onsubmit="return confirm('Evolve this team member permanently?')">
+        <form method="post" action="{{ url_for('main.arrange',member_id=p.id) }}" onsubmit="return confirm('Evolve permanently? Level 2 evolution spends one stone.')">
           {{ form.hidden_tag() }}
+          {% set early=data.level==2 and wallet.stone>0 %}
+          {% if early %}<input type="hidden" name="stone" value="1">{% endif %}
           {% for path in data.paths %}
-          <button class="gold" name="evolve" value="{{ path }}" {% if data.level<3 or path in team|map(attribute='pokemon_name')|list %}disabled{% endif %}>{{ 'Lv 3' if data.level<3 else 'Evolve' }} → {{ path|title }}</button>
+          <button class="gold" name="evolve" value="{{ path }}" {% if (data.level<3 and not early) or path in team|map(attribute='pokemon_name')|list %}disabled{% endif %}>{{ 'Use stone' if early else 'Lv 3' if data.level<3 else 'Evolve' }} → {{ path|title }}</button>
           {% endfor %}
         </form>
       {% endif %}
-      <form method="post" action="{{ url_for('main.team') }}" onsubmit="return confirm('Move this Pokémon to storage?')">
+      <form class="store-action" method="post" action="{{ url_for('main.team') }}" onsubmit="return confirm('Move this Pokémon to storage?')">
         {{ form.hidden_tag() }}
         <button class="remove" name="remove_pokemon" value="{{ p.id }}">Store</button>
       </form>

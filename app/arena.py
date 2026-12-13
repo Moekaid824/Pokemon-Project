@@ -62,7 +62,9 @@ def moves(actor, target):
         ('guard', guard, 'neutral', .45, 100, 0),
     ]:
         factor = prod(CHART.get(kind, {}).get(t, 1) for t in target['types'])
-        damage = base * power * factor * (.5 if target.get('guard') else 1)
+        damage = base * power * factor
+        if kind == actor.get('weather_type'):
+            damage *= 1.15
         if actor.get('status')=='Burn':
             damage *= .75
         if actor.get('status')=='Paralysis':
@@ -70,6 +72,8 @@ def moves(actor, target):
         if target.get('maximum'):
             cap = {'strike': .50, 'focus': .55, 'burst': .65, 'guard': .30}[key]
             damage = min(damage, max(1, int(target['maximum'] * cap)))
+        if target.get('guard'):
+            damage *= .5
         options[key] = dict(status=STATUS.get(kind),label=label, kind=kind, factor=factor, accuracy=accuracy,
                             crit=crit, damage=max(1, round(damage)) if factor else 0)
     return options
@@ -111,7 +115,7 @@ def play(state, action):
             critical = randbelow(100) < move['crit']
             damage = min(target['hp'], round(move['damage'] * (1.5 if critical else 1)))
             if target.get('maximum'):
-                damage = min(damage, max(1, int(target['maximum']*.75)))
+                damage = min(damage, max(1, int(target['maximum']*(.375 if target.get('guard') else .75))))
             target['hp'] -= damage
             event.update(effect='hit', amount=damage, critical=critical, kind=move['kind'])
             if critical:
@@ -121,6 +125,7 @@ def play(state, action):
                 actor['guard'] = True
                 detail += ' Guard up.'
             if not target['hp']:
+                event['knockout'] = True
                 detail += f" {target['name']} fainted."
                 enemies.sort(key=lambda p: p['hp'] == 0)
     target.pop('guard', None)

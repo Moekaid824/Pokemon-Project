@@ -1,0 +1,68 @@
+.cards .card,.cards .body{display:flex;flex-direction:column}
+.cards .body{flex:1;padding:15px}
+.cards .portrait{height:clamp(138px,11vw,176px)}
+.cards .portrait img{width:auto;height:100%;max-width:100%;object-fit:contain}
+.cards .portrait small{background:#fff9;padding:3px 7px;border-radius:5px;top:9px;left:9px;color:#142444}
+.cards .body p{margin-bottom:12px}
+.cards .stat{margin:5px 0}
+.cards .store-action{margin-top:auto}
+.cards .order{margin-top:10px}
+.cards .order select{min-width:0}
+.cards .moveset{margin:8px 0 0;padding:8px 0;border-block:1px solid var(--line);font-size:13px}
+.moveset summary{font-weight:700}
+.moveset summary span{float:right}
+.moveset div{padding-top:8px}
+.moveset div span{display:block;font-size:12px;color:var(--muted)}
+.teamhint{font-size:14px;margin:16px 0}
+.field .stands,.field .precip{position:absolute;inset:0;pointer-events:none;z-index:-1}
+.field .stands{background:url('terraces.svg') center/100% 100% no-repeat}
+.field .side{background:linear-gradient(90deg,#071937e6,transparent 89%)}
+.field .side.rose{background:linear-gradient(-90deg,#311731db,transparent 89%)}
+.field .vitals{min-width:0;overflow-wrap:anywhere;text-shadow:0 1px 4px #061327}
+.field .sprite{background:none}
+.field .sprite:before{background:#0e264ead;border:2px solid #99f5ff;box-shadow:0 0 18px #63e2ff8a,inset 0 0 8px #63e2ff8a;height:12%;width:83%;bottom:9%}
+.field .rose .sprite:before{border-color:#ffb8a2;box-shadow:0 0 18px #ff748188,inset 0 0 8px #ff748188}
+.field:before,.field:after{display:none}
+.field .bench button{background:#091630de!important}
+.field .label{text-shadow:0 1px 3px #000}
+.field .sprite img{transform:scale(1.15)}
+@media(min-width:701px){
+ .field .blue .lead{flex-direction:row-reverse}
+ .field .rose .label{text-align:right}
+ .field .sprite{width:46%;height:clamp(132px,20vh,210px)}
+ .field .blue .sprite{margin-right:4%}
+ .field .rose .sprite{margin-left:4%}
+}
+.sky-Rain .precip,.sky-Storm .precip{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='100'%3E%3Cpath stroke='%23c5e7ff' opacity='.52' d='M18 0l-5 16M53 46l-6 19M29 69l-3 9M77 21l-4 13'/%3E%3C/svg%3E")}
+.sky-Snow .precip{background:radial-gradient(#fffc 1.6px,transparent 2px) 0 0/41px 52px,radial-gradient(#fff9 1px,transparent 1.4px) 0 0/33px 26px}
+.sky-Sun .precip{background:radial-gradient(ellipse at 50% -16%,#ffe885b8,transparent 52%)}
+@media(prefers-reduced-motion:no-preference){
+ .moving :is(.sky-Rain,.sky-Storm) .precip{animation:rainfall .92s linear infinite}
+ .moving .sky-Snow .precip{animation:flurry 4s linear infinite}
+}
+@keyframes rainfall{to{background-position:-80px 300px}}
+@keyframes flurry{to{background-position:41px 104px,-33px 78px}}
+.predict{text-align:center;font-size:12px;margin-top:9px;color:var(--muted)}
+.field .meter.projected{position:relative}
+.projected:after{content:"";position:absolute;inset:0 0 0 var(--remaining);background:repeating-linear-gradient(120deg,#05112d99 0 4px,#08183355 4px 8px);border-left:2px solid white}
+@media(hover:none){.predict{display:none}}
+@media(max-width:700px){.field .sprite{height:104px}.field .vitals{background:#091936ab;border-radius:10px;padding:5px}.field .sprite img{transform:none}.field .bench button{min-height:30px}.matchhead{flex-wrap:wrap}}
+.cards .portrait>*{pointer-events:none}
+.cards .portrait{cursor:grab;grid-template-rows:100%}
+.cards .portrait:active{cursor:grabbing}
+.projected:after{right:calc(100% - var(--current))}
+@media(prefers-reduced-motion:no-preference){
+ .moving .sprite img,.moving .portrait img,.moving .slots img{
+   transform-origin:50% 80%;animation:ready 1.85s ease-in-out infinite;
+ }
+ .moving .sprite[data-style=float] img{animation:soar 2.15s ease-in-out infinite}
+ .moving .sprite[data-style=heavy] img{animation:heavy 2.6s ease-in-out infinite}
+ .moving .rose .sprite img{animation-delay:-.85s}
+ .moving :is(.card,.slots a):nth-child(even) img{animation-delay:-.9s}
+ .moving :is(.card,.slots a):nth-child(3n) img{animation-delay:-.45s}
+ .moving :is(.portrait,.slots a):hover img{animation:hop .56s ease-out}
+}
+@keyframes ready{0%,100%{translate:0 0}40%{translate:0 -6px;scale:.99 1.04}80%{scale:1.035 .965}}
+@keyframes soar{0%,100%{translate:0 2px;rotate:-2deg}50%{translate:0 -12px;rotate:2deg}}
+@keyframes heavy{50%{scale:1.045 .945;translate:0 2px}}
+@keyframes hop{25%{scale:1.08 .88}55%{translate:0 -14px;scale:.98 1.04}85%{scale:1.05 .96}}

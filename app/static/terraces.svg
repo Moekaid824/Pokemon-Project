@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 340" preserveAspectRatio="none">
+<defs>
+<pattern id="crowd" width="37" height="14" patternUnits="userSpaceOnUse">
+<path stroke="#fff8c8" stroke-width="2" d="M2 3h4m14 6h3M12 8h2M31 1h3"/>
+<path stroke="#a6dbff" stroke-width="2" d="M9 5h3M27 10h3M15 3h3"/></pattern>
+<linearGradient id="grass" x2="0" y2="1"><stop stop-color="#315472"/><stop offset="1" stop-color="#091736"/></linearGradient>
+<linearGradient id="beam" x2="0" y2="1"><stop stop-color="white" stop-opacity=".3"/><stop offset="1" stop-color="#adf6ff" stop-opacity="0"/></linearGradient>
+<g id="lamp"><path fill="url(#beam)" d="M0 0h87l96 165H-82Z"/><path stroke="#183052" fill="#d7fcff" stroke-width="3" d="M0 0H87V19H0ZM14 0v19M29 0v19M44 0v19M59 0v19M74 0v19M0 10h87"/></g>
+</defs>
+<path fill="#152542" d="M0 11Q540 108 1080 11V340H0Z"/>
+<path fill="url(#crowd)" opacity=".62" d="M0 20Q540 117 1080 20V155H0Z"/>
+<path fill="none" stroke="#c8f5ff" opacity=".7" stroke-width="3" d="M0 16Q540 113 1080 16M0 75Q540 152 1080 75"/>
+<ellipse cx="540" cy="266" rx="805" ry="136" fill="url(#grass)" stroke="#93e9ff" stroke-width="3"/>
+<g stroke="#a1e6ff" stroke-width="2" opacity=".3" fill="none"><ellipse cx="540" cy="253" rx="500" ry="101"/><ellipse cx="540" cy="253" rx="108" ry="34"/><path d="M540 130V340"/></g>
+<use href="#lamp" transform="translate(218 13) rotate(9)"/><use href="#lamp" transform="translate(862 13) scale(-1 1) rotate(9)"/>
+</svg>

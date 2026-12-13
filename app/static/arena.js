@@ -47,10 +47,16 @@
     if (scene==='victory' && beat%2===0) tone(note*1.5,note*1.5,.27,.05,'sine',.012);
     beat++;
   },210);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  reduced.addEventListener('change',sync);
   function sync(){
+    document.body.classList.toggle('moving',prefs.motion && !reduced.matches);
     document.querySelectorAll('[data-opt]').forEach(btn=>{
       const k=btn.dataset.opt;
-      btn.setAttribute('aria-pressed',String(prefs[k]));
+      const limited=k==='motion' && reduced.matches;
+      btn.disabled=limited;
+      btn.setAttribute('aria-pressed',String(!limited && prefs[k]));
+      if(limited){btn.textContent='Motion off (system)';return;}
       btn.textContent=k[0].toUpperCase()+k.slice(1)+' '+(prefs[k]?'on':'off');
     });
   }
@@ -77,6 +83,25 @@
     field.append(item);
     item.animate(path,{duration:time,delay,fill:'both',easing:'ease-out'}).onfinish=()=>item.remove();
   }
+  function react(field,ev,actor,target){
+    const sprites=field.querySelectorAll('.sprite');
+    const direction=actor===0?1:-1;
+    function play(index,frames,duration,delay=0,fill='none'){
+      sprites[index].querySelector('img')?.animate(frames,{duration,delay,fill,easing:'ease-in-out'});
+    }
+    if(ev.effect==='swap'){
+      play(actor,[{opacity:1},{transform:'translateY(-20px) scale(.15)',opacity:0}],350,180,'forwards');
+    } else if(ev.effect==='heal'||ev.effect==='rest'){
+      play(actor,[{}, {translate:'0 -16px',filter:'drop-shadow(0 0 16px #57ffbd) brightness(1.5)'},{}],560);
+    } else if(ev.effect==='hit'||ev.effect==='miss'){
+      play(actor,[{}, {translate:-direction*9+'px 3px',offset:.2},
+        {translate:direction*36+'px -8px',rotate:direction*9+'deg',offset:.46},{}],440);
+      const dodge=ev.effect==='miss';
+      play(target,[{}, {translate:direction*(dodge?30:18)+'px '+(dodge?-24:0)+'px',
+        filter:dodge?'none':'brightness(2.1)'},{translate:-direction*7+'px 0'},{}],260,185);
+      if(ev.knockout) play(target,[{}, {translate:'0 35px',scale:'.45',opacity:0}],210,440,'forwards');
+    }
+  }
   async function effects(next){
     const before=document.querySelector('#event'), after=next.querySelector('#event');
     const field=document.querySelector('.field');
@@ -100,13 +125,28 @@
       else if (miss) tone(360,100,.18);
       else {tone(390,520,.18);tone(520,780,.2,.11);}
     }
-    if (!prefs.motion || !field.animate) return;
+    if (!prefs.motion || matchMedia('(prefers-reduced-motion: reduce)').matches || !field.animate) return;
+    react(field,ev,card,receiver);
     const bounds=field.getBoundingClientRect();
     const points=[...field.querySelectorAll('.sprite')].map(node=>{
       const r=node.getBoundingClientRect();
       return [r.x+r.width/2-bounds.x,r.y+r.height/2-bounds.y];
     });
     const [x,y]=points[receiver], [sx,sy]=points[card];
+    if (hit || heal) {
+      const radius=ev.knockout?85:ev.critical?65:43;
+      const ring=document.createElement('span');
+      ring.className='impact';
+      ring.setAttribute('aria-hidden','true');
+      Object.assign(ring.style,{position:'absolute',left:x-radius+'px',top:y-radius+'px',
+        width:2*radius+'px',height:2*radius+'px',border:'3px solid '+color,borderRadius:'50%',
+        pointerEvents:'none',zIndex:5});
+      field.append(ring);
+      ring.animate([{transform:'scale(.2)',opacity:.95},{transform:'scale(1)',opacity:0}],
+        {duration:340,delay:hit?155:0,easing:'ease-out',fill:'both'}).onfinish=()=>ring.remove();
+      if (ev.knockout) spark(field,x-28,y+32,0,'#ffe482',[{opacity:0},{opacity:1,offset:.2},
+          {transform:'translateY(-12px)',opacity:0}],410,215,'KO');
+    }
     if(hit && ev.kind!=='neutral'){
       for(let j=0;j<6;j++){
         const a=Math.PI*j/3;
@@ -143,12 +183,20 @@
     if (!fresh || !marker) {location.href=response.url;return;}
     await effects(page);
     const ending=!!fresh.querySelector('.finish') && !!document.querySelector('.field');
+    const previous=[...document.querySelectorAll('.field .sprite')].map(el=>el.dataset.name);
     document.querySelector('main').replaceWith(fresh);
     sync();
+    if(document.body.classList.contains('moving')){
+      document.querySelectorAll('.field .sprite').forEach((el,i)=>{
+        if(previous[i]!==el.dataset.name) el.querySelector('img')?.animate([
+          {opacity:0,scale:'.2',translate:'0 -20px'},{opacity:1,scale:'1.12'}, {scale:'1'}
+        ],{duration:360,easing:'ease-out'});
+      });
+    }
     if (ending) {
       const won=!!document.querySelector('.victory');
       if(prefs.sound) (won?[392,494,587,784]:[330,294,220]).forEach((n,i)=>tone(n,n,.35,i*.13));
-      if(prefs.motion) document.querySelector('.finish').animate([{opacity:.2,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:360});
+      if(prefs.motion && !reduced.matches) document.querySelector('.finish').animate([{opacity:.2,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:360});
     }
   };
 })();
@@ -172,3 +220,30 @@ setInterval(()=>{
     document.getElementById('tick').click();
   }
 },150);
+
+// Delegate because each turn replaces the battle markup.
+function previewHit(){
+  const line=document.querySelector('.predict');
+  if(!line) return;
+  const move=document.querySelector('.skills button:enabled:hover') ||
+             document.querySelector('.skills button:focus-visible');
+  const bar=document.querySelector('.rose .vitals .meter');
+  if(!bar) return;
+  bar.classList.toggle('projected',!!move);
+  line.dataset.help ||= line.textContent;
+  if(!move){
+    line.textContent=line.dataset.help;
+    return;
+  }
+  const hp=Number(move.dataset.after);
+  const max=Number(line.dataset.max);
+  bar.style.setProperty('--current',bar.querySelector('i').style.width);
+  bar.style.setProperty('--remaining',100*hp/max+'%');
+  line.textContent=line.dataset.name+' after a normal hit · '+hp+' / '+max+' HP'+
+    (hp===0?' · Knockout on hit':'');
+}
+for(const event of ['pointerover','pointerout','focusin','focusout']){
+  document.addEventListener(event,e=>{
+    if(e.target.closest('.skills')) requestAnimationFrame(previewHit);
+  });
+}

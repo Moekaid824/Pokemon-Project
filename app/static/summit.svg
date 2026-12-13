@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300">
+<defs>
+<linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#182e59"/><stop offset=".39" stop-color="#566aba"/><stop offset=".66" stop-color="#ff9479"/><stop offset="1" stop-color="#483d84"/></linearGradient>
+<pattern id="lights" width="12" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="4" fill="#fff3b4"/></pattern>
+<g id="tower"><path stroke="#121f45" stroke-width="7" d="M0 0V116"/><rect x="-35" y="-14" width="70" height="30" fill="#152749"/><rect x="-32" y="-11" width="64" height="24" fill="url(#lights)"/></g>
+</defs>
+<path fill="url(#dusk)" d="M0 0H960V300H0Z"/>
+<circle cx="686" cy="124" r="75" fill="#ffcf8b" opacity=".16"/><circle cx="686" cy="124" r="57" fill="#ffda96"/>
+<path fill="#fce4b8" opacity=".5" d="M410 75h178l-51 5H385zm288 21h206l-62 5H724zm-55 31h-119l23-5h110z"/>
+<path fill="#494378" d="M0 180L338 73l128 53 64-41 143 98 88-78 38 21 96-71 65 48V300H0"/>
+<path fill="#2d3667" d="M0 120L334 80l91 72 90-28 55 46 124 40 160-78 41 7 65-38V300H0"/>
+<use href="#tower" transform="translate(498 96) rotate(-13)"/><use href="#tower" transform="translate(881 96) rotate(13)"/>
+<path fill="#effdff" opacity=".16" d="M464 102l185 141 154 8-273-162zm448 0L722 243l-154 8L848 89z"/>
+<ellipse cx="690" cy="220" rx="271" ry="68" fill="#192947" stroke="#94c9ff" stroke-width="4"/>
+<ellipse cx="690" cy="218" rx="246" ry="53" fill="none" stroke="url(#lights)" stroke-width="15"/>
+<ellipse cx="690" cy="243" rx="223" ry="43" fill="#16808b" stroke="#9afde8" stroke-width="3"/>
+<g fill="none" stroke="#b9ffda" stroke-width="2"><ellipse cx="690" cy="243" rx="62" ry="17"/><path d="M690 200v80"/></g>
+<path fill="#102342" d="M0 170Q716 341 960 199v101H0"/>
+<path fill="none" stroke="#749aca" stroke-width="3" d="M360 246Q736 325 960 220"/>
+</svg>

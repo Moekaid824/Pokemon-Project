@@ -9,6 +9,7 @@ from app.training import account, lineup, training, supply, award, ITEMS
 from app.models import Duel, Seat, Trade
 from app.circuit import GYMS, VENUES, TITLES, snapshot, prepare, honor, trade_pair, retire_offers, portrait
 from flask import abort, session
+from app.league import QUESTS, quest_log, track_match
 from app.league import (DIFFICULTIES, discover, journal, opponents_for,
                         report, today, trainer_card)
 
@@ -32,7 +33,7 @@ def opponents():
 @main.route('/')
 @login_required
 def home():
-    return render_template('home.html', users=opponents(), team=lineup(current_user), card=trainer_card(current_user), form=FlaskForm())
+    return render_template('home.html', tasks=QUESTS, daily_log=quest_log(account(current_user)), users=opponents(), team=lineup(current_user), card=trainer_card(current_user), form=FlaskForm())
 
 
 def lookup(name):
@@ -150,6 +151,7 @@ def team():
     team=lineup(current_user)
     data=account(current_user)
     return render_template('pokemon_teams.html', team=team, form=form, wallet=data,
+                           move_sets={p['name'].lower():moves(p,dict(types=[],defense=50)) for p in roster(current_user)},
                            stats={p.id:training(p,data) for p in team})
 
 
@@ -331,6 +333,9 @@ def finish(duel, state, surrender):
     if surrender is not None:
         snapshot(state,'Forfeit · '+('Challenger' if surrender==0 else 'Opponent')+' withdrew.')
     state.update(scores=scores,rewards=rewards)
+    if surrender is None:
+        for side, uid in enumerate([duel.challenger] if solo else [duel.challenger,duel.recipient]):
+            track_match(db.session.get(User,uid), state, side)
     duel.state=state
     if solo:
         release(duel,'forfeit' if surrender is not None else 'finished')
@@ -450,14 +455,29 @@ def practice():
         event=request.form.get('mode','Practice')
         if event in GYMS:
             difficulty=GYMS[event][1]
+        elif event=='Crown':
+            data=account(current_user)
+            if not data.get('cups') or not {v[3] for v in GYMS.values()}.issubset(data.get('gym_badges',[])):
+                abort(403)
+            difficulty='Expert'
         elif event=='Cup':
             difficulty='Expert' if account(current_user).get('finalist') else 'Hard'
         elif event=='Practice':
             difficulty=request.form.get('difficulty','Medium')
         else:
             abort(400)
+        weather=request.form.get('weather','Clear') if event=='Practice' else 'Clear'
+        boosts={'Rain':'water','Sun':'fire','Storm':'electric','Snow':'ice'}
+        if weather!='Clear' and weather not in boosts:
+            abort(400)
+        game=new_game([current_user],difficulty,event)
+        if weather in boosts:
+            game['weather']=weather
+            for team in game['teams']:
+                for p in team:
+                    p['weather_type']=boosts[weather]
         duel=Duel(challenger=uid, recipient=uid, status='active',
-                  state=new_game([current_user],difficulty,event), updated=int(time.time()))
+                  state=game, updated=int(time.time()))
         db.session.add(duel)
         db.session.flush()
         db.session.add(Seat(trainer_id=uid,duel_id=duel.id))
@@ -505,7 +525,8 @@ def arrange(member_id):
     branch=request.form.get('evolve')
     if branch:
         stats=training(p,data)
-        if branch not in stats['paths'] or stats['level']<3 or branch in names or branch in data['box']:
+        early=stats['level']==2 and data['stone']>0 and request.form.get('stone')=='1'
+        if branch not in stats['paths'] or (stats['level']<3 and not early) or branch in names or branch in data['box']:
             flash('Requires level 3 and an evolution outside your team and storage.', 'warning')
             return redirect(url_for('main.team'))
         evolved=Catch.query.filter_by(pokemon_name=branch).first()
@@ -516,6 +537,8 @@ def arrange(member_id):
             evolved=Catch()
             evolved.from_dict(info)
             db.session.add(evolved)
+        if early:
+            data['stone']-=1
         current_user.caught_pokemon.remove(p)
         current_user.caught_pokemon.append(evolved)
         data['xp'][branch]=max(data['xp'].get(branch,0),data['xp'].pop(p.pokemon_name,0))
@@ -539,6 +562,23 @@ def arrange(member_id):
 def retry_profile(error):
     db.session.rollback()
     flash('Your progress changed in another window. Please retry.', 'warning')
+    return redirect(url_for('main.home'))
+
+
+@main.post('/quests/<key>')
+@login_required
+def claim_quest(key):
+    if not FlaskForm().validate_on_submit() or key not in QUESTS:
+        abort(400)
+    data=account(current_user)
+    log=quest_log(data)
+    label,goal,coins=QUESTS[key]
+    if log.get(key,0)>=goal and key not in log['claimed']:
+        log['claimed'].append(key)
+        data.update(quests=log,coins=data['coins']+coins)
+        current_user.progress=data
+        db.session.commit()
+        flash(f'{label} · +{coins} coins','success')
     return redirect(url_for('main.home'))
 
 
@@ -573,12 +613,17 @@ def collection():
     query = request.args.get('q','').strip().lower()
     category = request.args.get('filter','seen')
     indices = {'seen':seen,'caught':names,'missing':set(TYPES)-seen,'all':set(TYPES)|seen}
-    selected = [name for name in sorted(indices.get(category,seen)) if query in name]
-    page = max(1,request.args.get('page',1,type=int))
+    elements=sorted({t for kinds in TYPES.values() for t in kinds})
+    element=request.args.get('element','')
+    if element not in elements:
+        element=''
+    selected = [name for name in sorted(indices.get(category,seen))
+                if query in name and (not element or element in TYPES.get(name,[]))]
+    page = max(1,min((len(selected)+35)//36,request.args.get('page',1,type=int)))
     gallery=dict(data.get('seen_art',{}))
     for member in Catch.query.filter(Catch.pokemon_name.in_(seen)):
         gallery[member.pokemon_name]=portrait(data,member)
-    return render_template('collection.html', gallery=gallery, team=team, stored=stored, data=data,
+    return render_template('collection.html', gallery=gallery, elements=elements, element=element, team=team, stored=stored, data=data,
                            entries=selected[(page-1)*36:page*36], total=len(selected),
                            page=page, category=category, query=query, form=FlaskForm())
 
@@ -616,12 +661,13 @@ def restore(member_id):
 @main.route('/circuit',methods=['GET','POST'])
 @login_required
 def circuit():
+    titles=TITLES+(('Champion',) if account(current_user).get('championships') else ())
     form=FlaskForm()
     if request.method=='POST':
         if not form.validate_on_submit():
             abort(400)
         title,venue=request.form.get('title'),request.form.get('venue')
-        if title not in TITLES or venue not in VENUES:
+        if title not in titles or venue not in VENUES:
             abort(400)
         data=account(current_user)
         data.update(title=title,venue=venue)
@@ -633,7 +679,7 @@ def circuit():
     rows=Duel.query.filter((Duel.challenger==uid)|(Duel.recipient==uid),
                            Duel.status.in_(['finished','forfeit'])).order_by(Duel.id.desc()).all()
     matches=[report(row,user_side(row)) for row in rows if row.state.get('scores')]
-    return render_template('circuit.html',form=form,gyms=GYMS,venues=VENUES,titles=TITLES,
+    return render_template('circuit.html',form=form,gyms=GYMS,venues=VENUES,titles=titles,
         card=trainer_card(current_user),matches=matches,archive=[d for d in rows if d.state.get('frames')],
         wins=sum(d.state['scores'][user_side(d)]>d.state['scores'][1-user_side(d)]
                  for d in rows if d.state.get('scores')),ready=bool(lineup(current_user)))

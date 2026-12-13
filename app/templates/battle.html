@@ -14,7 +14,7 @@
   <article class="side {{ 'blue' if ours else 'rose' }}">
     <div class="label">{{ trainer.avatar or '🦊' }} {{ trainer.first_name }} {{ '· You' if ours else '' }}</div>
     <div class="lead">
-      <div class="sprite">{% if p.sprite %}<img src="{{ p.sprite }}" alt="" onerror="this.hidden=true">{% endif %}</div>
+      <div class="sprite" data-name="{{ p.name }}" data-style="{{ 'float' if 'flying' in p.types or 'ghost' in p.types else 'heavy' if p.maximum >= 120 else 'ready' }}">{% if p.sprite %}<img src="{{ p.sprite }}" alt="" onerror="this.hidden=true">{% endif %}</div>
       <div class="vitals">
         <h2>{{ p.name }} <small>Lv {{ p.level or 1 }}</small></h2>
         {% if p.status %}<b class="condition">{{ p.status }} · {{ p.left }}</b>{% endif %}
@@ -55,26 +55,32 @@
   <div class="matchhead"><small>{{ game.get('stage',game.get('venue','Harbor')) }} · Turn {{ game.round }} · {{ game.difficulty if game.solo and game.difficulty else '#' ~ duel.id }}</small>
     <output id="clock" data-remaining="{{ [0, game.deadline - server_time]|max if game.deadline is defined else -1 }}" data-bot="{{ 1 if game.solo and not mine else 0 }}">—</output>
   <h1>{{ 'Your turn' if mine else rival.first_name ~ '’s turn' }}</h1></div>
-  <div class="field venue-{{ game.get('venue','Harbor') }}">
+  {% if game.weather %}<div class="forecast">{{ game.weather }} · {{ active.weather_type|title }} moves get +15% before damage caps for both teams</div>{% endif %}
+  <div class="field sky-{{ game.weather or 'Clear' }} venue-{{ game.get('venue','Harbor') }}">
+    <div class="stands" aria-hidden="true"></div><div class="precip" aria-hidden="true"></div>
     {{ fighter(game.teams[side],current_user,true,mine) }}
     {{ fighter(game.teams[1-side],rival,false,mine) }}
     <b class="versus">VS</b>
   </div>
   <section class="panel console">
-    <div class="ticker" role="status">{{ game.log[0] if game.log else 'Battle started. The invited trainer moves first.' }}</div>
+    <div class="ticker" role="status">{{ game.log[0] if game.log else 'Battle started. You move first.' if game.solo else 'Battle started. The invited trainer moves first.' }}</div>
     <form id="turn" method="post" action="{{ url_for('main.move',duel_id=duel.id) }}">
       {{ controls() }}
       <button hidden type="submit" id="tick" name="action" value="tick"></button>
       {% if active.status in ['Sleep','Freeze'] %}<p>Switch or use a turn to recover. No potion will be spent.</p>{% endif %}
+      {% set foe=game.teams[1-side][0] %}
       <div class="skills">
         {% for key,m in options.items() %}
-          <button name="action" value="{{ key }}" {% if not mine or not m.factor %}disabled{% endif %}
+          <button data-after="{{ [0,foe.hp-m.damage]|max }}" data-kind="{{ m.kind }}" name="action" value="{{ key }}" {% if not mine or not m.factor %}disabled{% endif %}
             class="{{ 'boost' if m.factor>1 else 'resist' if m.factor<1 }}" title="{{ m.crit }}% critical chance">
-            <span><b>{{ m.label }}</b><em>{{ m.kind|title }} ×{{ '%g'|format(m.factor) }}</em></span>
+            <span><b>{{ m.label }}</b><em>{% if not m.factor %}Immune · {% elif m.factor<1 %}Resisted · {% elif m.factor>1 %}Strong · {% endif %}{{ m.kind|title }} ×{{ '%g'|format(m.factor) }}</em></span>
             <span>{{ m.damage }} dmg · {{ m.accuracy }}% hit · {{ '½ incoming' if key=='guard' else (m.crit|string) ~ '% crit' }}{{ ' · ' ~ m.status ~ ' 30%' if m.status }}</span>
           </button>
         {% endfor %}
       </div>
+      {% if mine and active.status not in ['Sleep','Freeze'] %}
+      <div class="predict" aria-live="polite" data-max="{{ foe.maximum }}" data-name="{{ foe.name }}">Hover over a move or focus it to preview HP after a normal hit.</div>
+      {% endif %}
       <div class="utility">
         <button name="action" value="potion" {% if not mine or not doses or active.hp>=active.maximum %}disabled{% endif %}>+35 HP · {{ doses }} potions</button>
         <span>{{ 'Tap a teammate to switch. Each action uses a turn.' if mine else 'Waiting for ' ~ rival.first_name ~ '…' }}</span>
@@ -93,6 +99,7 @@
     <small>Arena #{{ duel.id }} · {{ 'Forfeit' if duel.status=='forfeit' else 'Final score' }}</small>
     <h1>{{ 'Victory' if won else 'Defeat' }}</h1>
     <strong>{{ message }}</strong>
+    {% if won and duel.state.event_mode=='Crown' %}<p>★ League champion · Title unlocked</p>{% elif won and duel.state.badge %}<p>★ {{ duel.state.badge }} badge earned</p>{% endif %}
     {% if duel.state.log and duel.status=='finished' %}<p>{{ duel.state.log[0] }}</p>{% endif %}
     {% if duel.state.rewards %}<p>{{ duel.state.rewards[side] }}</p>{% endif %}
     {% if summary and summary.tracked %}
@@ -128,6 +135,8 @@
             <select name="difficulty" id="difficulty">
             {% for level in modes %}<option {{ 'selected' if level==(duel.state.difficulty if duel and duel.state.difficulty else 'Medium') }}>{{ level }}</option>{% endfor %}
             </select>
+            <label for="weather">Practice weather</label><select id="weather" name="weather">
+            <option>Clear</option>{% for w,t in [('Rain','Water'),('Sun','Fire'),('Storm','Electric'),('Snow','Ice')] %}<option value="{{ w }}">{{ w }} · {{ t }} +15%</option>{% endfor %}</select>
             <details><summary>How Nova plays</summary><p>Easy uses basic moves. Medium mixes attacks and healing. Hard prioritizes damage and status. Expert can also switch for a better matchup.</p></details>
             <button class="gold">{{ 'Practice again' if duel and duel.state.solo else 'Start practice' }}</button>
           </form>

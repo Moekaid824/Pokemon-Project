@@ -63,3 +63,12 @@ Stop the server and back up the instance directory first. Run `python -m unittes
 - Recruit offers special variants on random encounters. The last encounter in the current session sets the variant. Standard searches always return standard catches. Old catches keep their original artwork.
 - Dex displays known portraits. Open Trades and choose Share storage to let all trainers browse stored members. Refresh after another trainer enables sharing. Private storage uses an agreed species name. Incoming offers update automatically on visible tabs. Both trainers must be outside matches to accept. Returning an offered member to the active lineup expires the offer.
 - See [Online-Play.md](Online-Play.md) for optional private hosting.
+
+## Summit update
+
+- Complete daily quests on Home, then claim up to 15 coins per UTC day. Forfeits do not count. Unclaimed rewards reset at midnight UTC.
+- In practice, Rain, Sun, Storm and Snow boost Water, Fire, Electric and Ice respectively by 15% for both sides before caps. Clear is the default. Competitive battles keep neutral weather.
+- Guard reduces capped damage, including the critical ceiling. Reorder the team by dragging a portrait or using the slot menu. An evolution stone costs 55 coins and lets an eligible level 2 member evolve. Level 3 evolutions remain free.
+- Win the three gym badges and Summit Cup in any order to unlock the championship. A championship win equips the Champion title. Switch titles in Circuit.
+- Filter Dex by type, check completed duel wins on Profile, and compare multiplayer win percentages in Standings.
+- Run `python balance_check.py` for 1,000 deterministic practice simulations. Each matchup uses synthetic five-member teams and repeats with the starting side reversed. The second series deliberately uses only Guard against Hard. It is a stress test, not a prediction of human win rates. The simulation leaves the database untouched.

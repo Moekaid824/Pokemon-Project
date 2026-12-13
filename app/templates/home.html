@@ -1,12 +1,27 @@
 {% extends 'base.html' %}
 {% set title='Home' %}
 {% block content %}
-<section class="hero">
-  <div><small>{{ progress.get('title','Rookie') }} #{{ current_user.id }} · Level {{ card.level }}</small><h1>Welcome, {{ current_user.first_name }}!</h1>
-  <p>{{ card.xp }} trainer XP · {{ card.coins }} coins · {{ team|length }}/5 active</p></div>
-  <a class="btn" href="{{ url_for('main.team' if team else 'main.pokemon') }}">{{ 'View my team' if team else 'Recruit your first Pokémon' }} &nbsp; →</a>
+<section class="hero skyline">
+  <div><small>{{ progress.get('title','Rookie') }} #{{ current_user.id }} · Level {{ card.level }}</small>
+  <h1>Welcome, {{ current_user.first_name }}!</h1>
+  <p>{{ card.xp }} trainer XP · {{ card.coins }} coins · {{ team|length }}/5 active</p>
+  <a class="btn" href="{{ '/battle' if team or ongoing else '/pokemon' }}">{{ 'Resume match' if ongoing else 'Enter arena' if team else 'Recruit your first Pokémon' }} →</a></div>
 </section>
-<div class="rail">{% for p in team %}{% if portrait(progress,p) %}<img class="mini" src="{{ portrait(progress,p) }}" alt="{{ p.pokemon_name }}" title="{{ p.pokemon_name|title }}">{% endif %}{% endfor %}<a href="/circuit">League circuit →</a><a href="/trades">Trades →</a></div>
+<div class="hub">
+<section class="panel roster"><h2>Starting lineup</h2>
+<div class="slots">{% for p in team %}
+<a href="/team">{% if portrait(progress,p) %}<img width="96" height="96" src="{{ portrait(progress,p) }}" alt="" onerror="this.remove()">{% endif %}<b aria-hidden="true">{{ p.pokemon_name[:1]|upper }}</b><strong>{{ p.pokemon_name|title }}</strong><span>Lv {{ [20,1+progress.xp.get(p.pokemon_name,0)//50]|min }}</span></a>
+{% endfor %}{% for slot in range(5-team|length) %}<a href="/pokemon"><b>+</b>Recruit</a>{% endfor %}</div>
+<a href="/team">Manage team →</a>
+</section>
+<section class="panel missions"><h2>Daily quests</h2>
+{% for key,(label,goal,coins) in tasks.items() %}
+{% set count=daily_log.get(key,0) %}
+<form method="post" action="/quests/{{ key }}">{{ form.hidden_tag() }}
+<div><strong>{{ label }}</strong><span>{{ count }}/{{ goal }} · +{{ coins }} coins</span></div>
+<button {{ 'disabled' if count<goal or key in daily_log.claimed }} aria-label="Claim reward for {{ label }}">{{ 'Claimed' if key in daily_log.claimed else 'Claim' if count>=goal else 'Locked' }}</button></form>
+{% endfor %}<p>Resets at midnight UTC. Forfeits don’t count.</p></section>
+</div>
 <section class="panel milestones">
   <div class="claim">
     <div><h2>Trainer progress</h2>

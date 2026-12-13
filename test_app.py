@@ -460,3 +460,94 @@ class AppTest(unittest.TestCase):
         self.assertEqual(first.get('/trades/updates').json['incoming'],0)
         self.post('/trades',action='visibility',share='no')
         self.assertNotIn(b'value="pikachu"',second.get('/trades').data)
+
+    def test_guard_after_cap_and_weather(self):
+        from app.arena import moves
+        a=dict(name='Test',attack=240,types=['water'])
+        b=dict(defense=40,maximum=60,types=['fire'])
+        self.assertEqual(moves(a,b)['focus']['damage'],33)
+        b['guard']=True
+        self.assertEqual(moves(a,b)['focus']['damage'],16)
+        b.update(maximum=500,guard=False)
+        plain=moves(a,b)
+        a.update(weather_type='water')
+        self.assertGreater(moves(a,b)['focus']['damage'],plain['focus']['damage'])
+        self.assertEqual(moves(a,b)['strike'],plain['strike'])
+
+    def test_champion_gate_and_weather(self):
+        from app.training import account
+        self.single()
+        self.assertEqual(self.post('/practice',mode='Crown').status_code,403)
+        self.assertEqual(self.post('/practice',weather='fake').status_code,400)
+        with self.app.app_context():
+            u=User.query.one()
+            u.progress=dict(account(u),gym_badges=['Tide','Prism','Flare'],cups=1)
+            db.session.commit()
+        self.assertIn(b'Championship',self.post('/practice',mode='Crown',weather='Storm').data)
+        with self.app.app_context():
+            self.assertNotIn('weather',Duel.query.one().state)
+
+    def test_stone_purchase_and_consumption(self):
+        from app.training import account
+        self.single()
+        self.post('/daily')
+        self.post('/shop',buy='stone')
+        with self.app.app_context():
+            u=User.query.one()
+            self.assertEqual(u.progress['coins'],15)
+            u.progress=dict(account(u),xp={'pikachu':50})
+            Catch(pokemon_name='raichu',hp_stat=60,attack_stat=90,defense_stat=55,ability_name='test').save_to_db()
+        self.assertIn(b'Use stone',self.client.get('/team').data)
+        self.post('/lineup/1',evolve='raichu',stone='1')
+        with self.app.app_context():
+            self.assertEqual(User.query.one().progress['stone'],0)
+            self.assertEqual(User.query.one().progress['xp']['raichu'],50)
+
+    @patch('app.arena.randbelow',return_value=40)
+    def test_quest_rewards_once(self,roll):
+        self.single()
+        self.post('/quests/finish')
+        self.post('/practice',weather='Storm')
+        self.post('/battle/1/move',action='forfeit',version=1)
+        self.post('/quests/finish')
+        from app.training import account
+        with self.app.app_context():
+            self.assertEqual(account(User.query.one())['coins'],50)
+        self.post('/practice')
+        for v,action in enumerate(['strike','tick','burst'],1):
+            self.post('/battle/2/move',action=action,version=v)
+        self.post('/quests/finish')
+        self.post('/quests/finish')
+        with self.app.app_context():
+            self.assertEqual(User.query.one().progress['coins'],68)
+            with patch('app.league.today',return_value='2099-01-01'):
+                from app.league import quest_log
+                self.assertFalse(quest_log(User.query.one().progress)['claimed'])
+
+    def test_dex_type_and_champion(self):
+        self.single()
+        page=self.client.get('/collection?filter=all&element=water&q=pikachu')
+        self.assertIn(b'No species match',page.data)
+        self.assertIn(b'Pikachu',self.client.get('/collection?element=electric').data)
+        with self.app.app_context():
+            from app.circuit import honor
+            u=User.query.one()
+            honor({'event_mode':'Crown'},u,True)
+            db.session.commit()
+            self.assertEqual(u.progress['title'],'Champion')
+        self.assertIn(b'Champion',self.client.get('/circuit').data)
+
+    def test_team_move_preview(self):
+        from app.arena import roster, moves
+        self.single()
+        page=self.client.get('/team')
+        with self.app.app_context():
+            actor=roster(User.query.one())[0]
+            for move in moves(actor,dict(defense=60,types=[])).values():
+                self.assertIn(move['label'],page.text)
+        self.post('/practice')
+        with self.app.app_context():
+            game=Duel.query.one().state
+            a,b=[team[0] for team in game['teams']]
+            expected=max(0,b['hp']-moves(a,b)['strike']['damage'])
+        self.assertIn(f'data-after="{expected}"',self.client.get('/battle').text)

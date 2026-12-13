@@ -32,6 +32,9 @@
 {% for code,label in [('seen','Seen'),('caught','Caught'),('missing','Unseen'),('all','All forms')] %}
 <option value="{{ code }}" {{ 'selected' if code==category }}>{{ label }}</option>
 {% endfor %}
+</select>
+<select name="element" aria-label="Element"><option value="">All types</option>
+{% for t in elements %}<option value="{{ t }}" {{ 'selected' if t==element }}>{{ t|title }}</option>{% endfor %}
 </select><button>Filter</button></form>
 <p>{{ total }} results · Counts include forms and past evolutions.</p>
 <div class="entries">
@@ -39,11 +42,12 @@
 <div>{% include "includes/thumb.html" %}<strong>{{ name|replace('-',' ')|title }}</strong>
 <span>{{ 'Caught' if name in data.owned else 'Seen' if name in data.seen else 'Unseen' }}</span>
 <p>{{ types.get(name,[])|join(' · ')|title }}</p></div>
+{% else %}<p>No species match. <a href="/collection">Clear filters</a></p>
 {% endfor %}
 </div>
 <div class="teamnote">
-{% if page>1 %}<a href="{{ url_for('main.collection',filter=category,q=query,page=page-1) }}">← Previous</a>{% endif %}
-{% if total>page*36 %}<a href="{{ url_for('main.collection',filter=category,q=query,page=page+1) }}">Next →</a>{% endif %}
+{% if page>1 %}<a href="{{ url_for('main.collection',filter=category,q=query,element=element,page=page-1) }}">← Previous</a>{% endif %}
+{% if total>page*36 %}<a href="{{ url_for('main.collection',filter=category,q=query,element=element,page=page+1) }}">Next →</a>{% endif %}
 </div>
 </section>
 {% endblock %}
