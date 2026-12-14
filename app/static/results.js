@@ -58,10 +58,11 @@ async function refresh() {
       const page = await fetch(location.href, {cache:'no-store'});
       const html = new DOMParser().parseFromString(await page.text(), 'text/html');
       const history = html.getElementById('history');
-      if (history) document.getElementById('history').replaceWith(history);
+      if (history) window.leagueReplace(document.getElementById('history'),history);
       for (const selector of ['.skyline','.hub','.milestones']) {
         const section=html.querySelector(selector);
-        if (section) document.querySelector(selector)?.replaceWith(section);
+        const old = document.querySelector(selector);
+        if (section && old) window.leagueReplace(old,section);
       }
     }
     notice.textContent = data.message + ' → Battle';

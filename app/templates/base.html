@@ -11,22 +11,34 @@
   </script>
   {% if request.endpoint=='main.battle' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='arena.css',v=12) }}">
-  <script defer src="{{ url_for('static',filename='arena.js',v=12) }}"></script>
+  <script defer src="{{ url_for('static',filename='arena.js',v=13) }}"></script>
   {% endif %}
   <link rel="stylesheet" href="/static/circuit.css?v=9">
   <link rel="stylesheet" href="/static/league.css?v=12">
   <script defer src="/static/league.js?v=12"></script>
   <link rel="stylesheet" href="/static/matchday.css?v=12">
+  <link rel="stylesheet" href="/static/trail.css?v=3">
+  {% if current_user.is_authenticated %}
+  <script defer src="/static/position.js?v=1" data-trainer="{{ current_user.id }}"></script>
+  {% endif %}
+  <style>
+    .position-feedback{position:fixed;top:10px;left:50%;transform:translateX(-50%);max-width:92vw;width:max-content;padding:10px 16px;border-radius:12px;background:#163550;color:#fff;z-index:101;box-shadow:0 5px 14px #0003}
+
+    html,body,body *,body *::before,body *::after,input::placeholder,textarea::placeholder {
+      font-family:"Times New Roman",Times,serif !important;
+    }
+    .logo,h1,h2{letter-spacing:normal}
+  </style>
 </head>
 <body>
   <a href="#main" class="skip">Skip to content</a>
   {% include 'includes/nav.html' %}
-  {% if current_user.is_authenticated %}<aside aria-live="polite"><a hidden id="trade-alert" href="/trades#offers"></a></aside><script defer src="/static/trade-alert.js?v=10"></script>{% endif %}
+  {% if current_user.is_authenticated %}<aside aria-live="polite"><a hidden id="trade-alert" href="/trades#offers"></a></aside><script defer src="/static/trade-alert.js?v=11"></script>{% endif %}
   <main id="main" tabindex="-1">
     {% if current_user.is_authenticated %}
       <div role="status"><a {% if not ongoing or request.endpoint=='main.battle' %}hidden{% endif %} id="notice"  class="alert" href="{{ url_for('main.battle') }}"
         data-page="{{ request.endpoint }}" data-latest="{{ token }}" data-url="{{ url_for('main.battle_results') }}">{{ message }} → Battle</a></div>
-      <script defer src="{{ url_for('static',filename='results.js',v=12) }}"></script>
+      <script defer src="{{ url_for('static',filename='results.js',v=13) }}"></script>
     {% endif %}
     {% for category,message in get_flashed_messages(with_categories=true) %}
       <div role="status" class="alert {{ category }}">{{ message }}</div>

@@ -32,9 +32,9 @@
               ? 'Trade complete. You received ' + row.received + ' from ' + row.peer + '.'
               : 'Trade with ' + row.peer + ' ' + row.state + '.').join(' ');
           }
-          panel.replaceWith(updated);
+          window.leagueReplace(panel,updated);
           const editor = document.querySelector('.exchange');
-          if (editor && completed) editor.replaceWith(doc.querySelector('.exchange'));
+          if (editor && completed) window.leagueReplace(editor,doc.querySelector('.exchange'));
         }
       }
     } catch { /* Retry on the next poll after connectivity returns. */ }

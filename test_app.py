@@ -551,3 +551,167 @@ class AppTest(unittest.TestCase):
             a,b=[team[0] for team in game['teams']]
             expected=max(0,b['hp']-moves(a,b)['strike']['damage'])
         self.assertIn(f'data-after="{expected}"',self.client.get('/battle').text)
+
+    def trail_step(self, action, **kwargs):
+        with self.app.app_context():
+            kwargs.setdefault('revision', User.query.one().revision)
+        return self.post('/adventure', action=action, **kwargs)
+
+    def wild_info(self):
+        return dict(pokemon_name='oddish', attack_stat=10, defense_stat=30, hp_stat=32,
+                    front_shiny_url=None, ability_name='demo', base_experience=40)
+
+    def test_trail_access(self):
+        self.signup('Moe')
+        self.assertIn('Recruit your first',self.client.get('/adventure').text)
+        self.assertEqual(400,self.trail_step('start',stop=0).status_code)
+        self.assertEqual(400,self.client.post('/adventure').status_code)
+
+    @patch('app.arena.randbelow',return_value=40)
+    @patch('app.trail.choice',return_value='strike')
+    def test_trail_storage_and_stale_turns(self,*_):
+        self.single()
+        with self.app.app_context():
+            for n in ['muk','ditto','snorlax','gengar']:
+                User.query.one().catch_pokemon(Catch(pokemon_name=n,hp_stat=35,attack_stat=55,defense_stat=40))
+        self.assertEqual(400,self.trail_step('start',stop=1).status_code)
+        with patch('app.blueprints.main.routes.lookup',return_value=self.wild_info()):
+            self.assertIn('Oddish',self.trail_step('start',stop=0).text)
+        self.assertEqual(400,self.trail_step('catch').status_code)
+        self.trail_step('strike')
+        with self.app.app_context():
+            rev=User.query.one().revision
+        with patch('app.trail.randbelow',return_value=0):
+            self.assertIn('Dex storage',self.trail_step('catch').text)
+        self.assertIn('trail has changed',self.trail_step('catch',revision=rev).text)
+        with self.app.app_context():
+            u=User.query.one()
+            self.assertEqual(u.caught_pokemon.count(),5)
+            self.assertEqual(u.progress['box'],['oddish'])
+            self.assertIn('oddish',u.progress['owned'])
+            self.assertEqual(u.progress['coins'],60)
+            self.assertEqual(u.progress['trail_clears'],1)
+
+    @patch('app.arena.randbelow',return_value=40)
+    @patch('app.trail.choice',return_value='strike')
+    def test_trail_revisit(self,*_):
+        self.single()
+        with patch('app.blueprints.main.routes.lookup',return_value=self.wild_info()):
+            self.trail_step('start',stop=0)
+            self.assertIn('Oddish',self.client.get('/adventure').text)
+            self.assertIn('Back at camp',self.trail_step('leave').text)
+            for i in (0,0,1,2,3):
+                self.trail_step('start',stop=i)
+                for j in range(5):
+                    page=self.trail_step('strike')
+                    if 'knocked out' in page.text:
+                        break
+                self.assertIn('knocked out',page.text)
+        with self.app.app_context():
+            u=User.query.one()
+            self.assertEqual(u.progress['coins'],90)
+            self.assertEqual(u.progress['trail_clears'],4)
+            self.assertEqual(Duel.query.count(),0)
+
+    @patch('app.arena.randbelow',return_value=40)
+    @patch('app.trail.choice',return_value='strike')
+    def test_failed_throw_and_faint(self,*_):
+        self.single()
+        info=dict(self.wild_info(),attack_stat=350,hp_stat=105)
+        with patch('app.blueprints.main.routes.lookup',return_value=info):
+            self.trail_step('start',stop=0)
+        self.trail_step('strike')
+        with patch('app.trail.randbelow',return_value=99):
+            self.assertIn('catch failed',self.trail_step('catch').text)
+        self.assertIn('lead fainted',self.trail_step('strike').text)
+        with self.app.app_context():
+            u=User.query.one()
+            self.assertNotIn('trail',u.progress)
+            self.assertEqual(u.progress.get('trail_clears',0),0)
+            self.assertEqual(u.caught_pokemon.count(),1)
+            self.assertEqual(u.progress['coins'],50)
+
+    @patch('app.arena.randbelow',return_value=40)
+    @patch('app.trail.choice',return_value='strike')
+    def test_guardian_access_and_rewards(self,*_):
+        self.single()
+        self.assertEqual(self.trail_step('start',boss=3).status_code,400)
+        self.assertEqual(self.trail_step('start',stop=4).status_code,400)
+        with self.app.app_context():
+            from app.training import account
+            user=User.query.one()
+            user.progress=dict(account(user),trail_clears=4)
+            db.session.commit()
+        self.assertIn('Mist Shore',self.client.get('/adventure').text)
+        with patch('app.blueprints.main.routes.lookup',return_value=self.wild_info()):
+            for attempt in range(2):
+                page=self.trail_step('start',boss=3)
+                self.assertIn('Cinder Guardian',page.text)
+                self.assertNotIn('value="catch"',page.text)
+                self.trail_step('strike')
+                self.assertEqual(400,self.trail_step('catch').status_code)
+                for j in range(4):
+                    if 'knocked out' in self.trail_step('strike').text:
+                        break
+        with self.app.app_context():
+            self.assertEqual(User.query.one().progress['coins'],80)
+            self.assertEqual(User.query.one().progress['guardians'],[0])
+
+    @patch('app.arena.randbelow',return_value=40)
+    @patch('app.trail.choice',return_value='strike')
+    def test_trail_gear_and_rare(self,*_):
+        self.single()
+        self.post('/shop',buy='snare')
+        with patch('app.blueprints.main.routes.lookup',return_value=self.wild_info()), patch('app.blueprints.main.routes.secrets.randbelow',return_value=0):
+            self.trail_step('start',stop=0)
+        self.assertEqual(self.trail_step('catch',gear='snare').status_code,400)
+        self.trail_step('strike')
+        self.assertEqual(self.trail_step('catch',gear='net').status_code,400)
+        with patch('app.trail.randbelow',return_value=99):
+            self.assertIn('Caught Oddish',self.trail_step('catch',gear='snare').text)
+        with self.app.app_context():
+            progress=User.query.one().progress
+            self.assertEqual(progress['snare'],0)
+            self.assertEqual(progress['variants']['oddish'],'Rare')
+            self.assertEqual(progress['coins'],35)
+
+    @patch('app.arena.randbelow',return_value=40)
+    @patch('app.trail.choice',return_value='strike')
+    def test_trail_switch_and_resume(self,*_):
+        self.single()
+        with self.app.app_context():
+            User.query.one().catch_pokemon(Catch(pokemon_name='muk',hp_stat=100,attack_stat=90,defense_stat=55))
+        with patch('app.blueprints.main.routes.lookup',return_value=self.wild_info()):
+            self.assertIn('Switch teammate',self.trail_step('start',stop=0).text)
+        for bad in ['swap-0','swap-2','swap--1','swap-x']:
+            self.assertEqual(400,self.trail_step(bad).status_code)
+        self.trail_step('swap-1')
+        with self.app.app_context():
+            u=User.query.one()
+            game=u.progress['trail']
+            self.assertEqual(game['teams'][0][0]['name'],'Muk')
+            self.assertEqual(game['round'],3)
+            hp=game['teams'][0][0]['hp']
+            self.assertLess(hp,100)
+        self.assertIn('Muk leads',self.client.get('/adventure').text)
+        self.trail_step('swap-1')
+        with self.app.app_context():
+            self.assertEqual(User.query.one().progress['trail']['teams'][0][1]['hp'],hp)
+
+    @patch('app.arena.randbelow',return_value=40)
+    @patch('app.trail.choice',return_value='strike')
+    def test_trail_legacy_party_and_faint(self,*_):
+        self.single()
+        with patch('app.blueprints.main.routes.lookup',return_value=self.wild_info()):
+            self.trail_step('start',stop=0)
+        with self.app.app_context():
+            u=User.query.one()
+            data=deepcopy(u.progress)
+            data['trail'].pop('party')
+            data['trail']['teams'][0][0]['hp']=1
+            u.progress=data
+            u.catch_pokemon(Catch(pokemon_name='muk',hp_stat=100,attack_stat=90,defense_stat=55))
+        self.assertIn('Switch teammate',self.client.get('/adventure').text)
+        page=self.trail_step('strike')
+        self.assertIn('Muk entered the fight',page.text)
+        self.assertEqual(400,self.trail_step('swap-1').status_code)

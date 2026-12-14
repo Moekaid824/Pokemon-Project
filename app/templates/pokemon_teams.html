@@ -1,10 +1,10 @@
 {% extends 'base.html' %}
 {% from 'includes/cards.html' import card with context %}
-{% set title='My team' %}
+{% set title='My Team' %}
 {% block content %}
 <section class="hero">
   <div><small>Trainer roster &nbsp; / &nbsp; {{ team|length }} of 5 slots filled</small>
-    <h1>My team</h1>
+    <h1>My Team</h1>
     <p>{% if team %}Base power &nbsp; <strong>{{ team|sum(attribute='hp_stat') + team|sum(attribute='attack_stat') + team|sum(attribute='defense_stat') }}</strong>{% else %}Your team is empty. Recruit your first Pokémon.{% endif %}</p>
   </div>
   <a class="btn" href="{{ url_for('main.battle' if team else 'main.pokemon') }}">{{ 'Go to battle' if team else 'Recruit Pokémon' }} &nbsp; →</a>

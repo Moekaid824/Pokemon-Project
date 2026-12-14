@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 460" preserveAspectRatio="none">
+<defs>
+ <linearGradient id="sea" x2=".4" y2="1"><stop stop-color="#10375d"/><stop offset="1" stop-color="#118d99"/></linearGradient>
+ <linearGradient id="land" x2=".9" y2=".3"><stop stop-color="#228773"/><stop offset=".4" stop-color="#83c68e"/><stop offset=".72" stop-color="#eab872"/><stop offset="1" stop-color="#ba654f"/></linearGradient>
+ <pattern id="waves" width="86" height="51" patternUnits="userSpaceOnUse"><path d="M10 12q7 6 14 0q7 6 14 0M53 36h18" stroke="#8deded" opacity=".29" stroke-width="2" fill="none"/></pattern>
+ <path id="isle" d="M45 320Q18 263 96 216T187 115Q195 57 274 81T402 140L495 189Q544 213 570 136T711 42Q774 45 750 146L710 244Q694 309 613 346T475 381L397 318Q327 263 261 363T96 406Z"/>
+ <g id="pine"><ellipse rx="15" ry="5" fill="#185444" opacity=".5"/><path fill="#104c4b" d="M-15 0L0-40 15 0Z"/><path fill="#36a477" d="M0-40V0H-15Z"/></g>
+ <g id="grove"><use href="#pine"/><use href="#pine" x="24" y="8"/><use href="#pine" x="-8" y="19"/><use href="#pine" x="40" y="20"/></g>
+ <g id="peak"><path d="M-58 0L0-84 61 0Z" fill="#75434b"/><path d="M-58 0L0-84 16-4Z" fill="#b46754"/><path d="M-24-49L0-84 23-52 6-58 0-48-8-57Z" fill="#ffe9b6"/></g>
+</defs>
+<rect width="800" height="460" fill="url(#sea)"/><rect width="800" height="460" fill="url(#waves)"/>
+<use href="#isle" stroke="#45bdb5" stroke-width="32"/><use href="#isle" fill="url(#land)" stroke="#ffe4a3" stroke-width="10"/>
+<path d="M280 302Q275 223 364 248T427 159" stroke="#6addcf" stroke-width="14" fill="none"/>
+<use href="#grove" x="107" y="243"/><use href="#grove" x="188" y="376"/><use href="#grove" x="218" y="159"/><use href="#grove" x="203" y="217"/>
+<use href="#peak" x="472" y="268"/><use href="#peak" x="568" y="258"/><use href="#peak" x="617" y="205"/><use href="#peak" x="681" y="146"/>
+<path d="M144 317C272 306 217 106 328 152S375 313 520 294S714 210 664 106" fill="none" stroke="#593e38" stroke-width="9" opacity=".5"/>
+<path d="M144 317C272 306 217 106 328 152S375 313 520 294S714 210 664 106" fill="none" stroke="#fff3b5" stroke-width="5" stroke-linecap="round" stroke-dasharray="5 12"/>
+<g transform="translate(76 75)" fill="#ffebbc"><circle r="32" fill="none" stroke="#b6e2e4"/><path d="M0-42L8-8 35 0 8 8 0 37-8 8-35 0-8-8Z"/><circle r="6" fill="#143859"/></g>
+</svg>

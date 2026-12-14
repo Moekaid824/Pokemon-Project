@@ -1,0 +1,86 @@
+@media(max-width:1450px){
+ header nav{flex-wrap:wrap;padding-top:12px;gap:8px}
+ header nav .links{order:4;width:100%;justify-content:space-between}
+ header nav .links a{padding:8px 0}
+}
+@media(max-width:780px){
+ header nav .links{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;text-align:center}
+ header nav .links a{font-size:clamp(10px,2.8vw,14px)}
+}
+.trail{max-width:1180px;margin:auto}
+.trailhead,.itinerary>div{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.trailhead{margin-bottom:18px;flex-wrap:wrap}
+.trailhead h1{font-size:clamp(28px,4vw,46px)}
+.trailhead small,.notes,.itinerary span{color:var(--muted)}
+.atlas{display:grid;grid-template-columns:1.9fr minmax(335px,1fr);gap:18px}
+.coast,.wild{position:relative;background:#116075 url(coast.svg) center/100% 100%;border-radius:22px;min-height:350px}
+.coast a{position:absolute;transform:translate(-50%,-21px);color:white!important;text-align:center;font-size:13px}
+.coast b{display:grid;place-items:center;width:42px;height:42px;margin:auto;border:3px solid white;border-radius:50%;background:#172c48;box-shadow:0 3px 0 #10233966;font-size:18px}
+.coast span{display:block;margin-top:5px;padding:3px 8px;border-radius:6px;background:#102339;white-space:nowrap}
+.coast .next b,.coast a:hover b{background:#ffd052;color:#122641;box-shadow:0 0 0 8px #ffee8890}
+.coast .done b{background:#08715a}
+.trail .itinerary{padding:22px}
+.itinerary>div{margin-top:15px;padding-top:15px;border-top:1px solid var(--line);scroll-margin:25vh}
+.itinerary>div:target{outline:2px solid #e5a828;outline-offset:5px;border-radius:6px}
+.itinerary span,.notes{font-size:13px}
+.itinerary button{width:auto;padding:10px 14px;margin:0}
+.notes{margin-top:18px}
+.wild,.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.wild{background-image:linear-gradient(#05193299,#061837ee),url(coast.svg);text-align:center;color:white;padding:22px;min-height:0}
+.wild small{display:block;color:#ffdb73}
+.wild img{width:100%;height:clamp(110px,18vh,185px);object-fit:contain;image-rendering:pixelated}
+.wild progress{display:block;width:78%;margin:8px auto;accent-color:#33dda0}
+.trail .trailmoves{padding:20px;margin-top:14px}
+.choices{grid-template-columns:repeat(4,1fr);margin-top:12px}
+.choices button{display:block;margin:0;padding:12px}
+.choices span{display:block;font-size:12px;font-weight:400}
+.trail button:disabled{opacity:.55;cursor:default}
+@media(max-width:900px){.atlas{grid-template-columns:1fr}.coast{min-height:0;aspect-ratio:1.7}.choices{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.coast{aspect-ratio:1.3}.coast a{font-size:10px}.coast span{padding:3px}.wild h2{font-size:19px}.wild{padding:12px}.trail .itinerary{padding:16px}}
+@media(prefers-reduced-motion:no-preference){.moving .wild img{animation:ready 2s ease-in-out infinite}.moving .wild div+div img{animation-delay:-1s}}
+.item-net{filter:hue-rotate(55deg)}.item-snare{filter:hue-rotate(150deg)}
+#notice[data-page="main.adventure"]{width:fit-content;margin:0 auto 12px;padding:5px 12px;font-size:14px}
+.trail[data-region="1"] .coast{background-image:url(isles.svg)}
+.trail[data-region="2"] .coast{background-image:url(range.svg)}
+.regions,.gear{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.regions{margin:12px 0 20px}
+.regions>*{padding:6px 12px;border-radius:8px;border:1px solid var(--line);font-size:15px}
+.regions [aria-current]{background:#ffda70;color:#162646!important}
+.regions span{color:var(--muted)}
+.gear{margin-top:15px}
+.gear label{flex:1;min-width:0;margin:0}
+.gear select{width:100%;margin:4px 0 0;padding:9px}
+.trail .wild{background-image:linear-gradient(#06173244,#0e163145 48%,#081429e8 80%),var(--land);text-shadow:0 2px 5px #031324}
+.wild>div{position:relative;min-width:0}
+.wild[data-boss="1"]{outline:2px solid #ffd052}
+.wild img{filter:drop-shadow(0 9px 5px #07172f88)}
+.trailmoves [aria-live]{min-height:3em}
+.trail[aria-busy] button{cursor:wait;opacity:.65}
+#trailfeedback{position:fixed;z-index:100;top:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;padding:12px 20px;background:#123447;color:white;border:1px solid #79ebcf;border-radius:13px;box-shadow:0 5px 18px #07122255;font-weight:bold}
+.capture-ring{position:absolute;left:calc(50% - 45px);top:20%;width:90px;height:90px;border:6px double #ffde68;border-radius:50%;box-shadow:0 0 18px #ffeb77,inset 0 0 15px #fff}
+.traveller{position:absolute;width:26px;height:34px;transform:translate(-50%,-155%);pointer-events:none;filter:drop-shadow(0 2px 2px #10213b88)}
+@media(max-width:600px){.regions{gap:6px}.regions>*{font-size:13px;padding:4px 6px}.trailmoves [aria-live]{min-height:6em}}
+.scene0{--land:url(trail-0.svg)}
+.scene1{--land:url(trail-1.svg)}
+.scene2{--land:url(trail-2.svg)}
+.scene3{--land:url(trail-3.svg)}
+.scene4{--land:url(trail-4.svg)}
+.scene5{--land:url(trail-5.svg)}
+.scene6{--land:url(trail-6.svg)}
+.scene7{--land:url(trail-7.svg)}
+.scene8{--land:url(trail-8.svg)}
+.scene9{--land:url(trail-9.svg)}
+.scene10{--land:url(trail-10.svg)}
+.scene11{--land:url(trail-11.svg)}
+@media(max-width:540px){.traveller{width:21px;height:27px;transform:translate(-50%,-170%)}}
+.itinerary button[name=boss]{width:100%;margin-top:18px}
+.trail-audio{display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px}
+.trail-audio button{margin:0;width:auto;min-height:36px;padding:7px 15px;font-size:15px}
+.trail-audio button[aria-pressed=true]{background:#ffd052;color:#142340}
+.trail-bench{margin-top:14px}
+.trail-bench>strong span{font-weight:400;color:var(--muted)}
+.trail-bench>div{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(155px,46%),1fr))}
+.trail-bench button{min-width:0;gap:6px;margin:6px 0 0;padding:4px 7px;min-height:58px;background:#21395f;border:1px solid #5473a4;color:white;text-align:left;overflow-wrap:anywhere}
+.trail-bench button:enabled:hover{border-color:#ffda70;background:#30528b}
+.trail-bench img{width:clamp(32px,5vw,56px);height:48px;object-fit:contain;image-rendering:pixelated}
+.trail-bench small{letter-spacing:0;color:#91f3d0}

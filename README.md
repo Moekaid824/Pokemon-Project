@@ -1,6 +1,10 @@
-# Pokémon Project
+# Pokémon League
 
-Use Python 3.12. Extract the ZIP, then open PowerShell in the folder containing app.py.
+Build a five-member team, explore 12 trails across three regions, and challenge other trainers in this Flask game.
+
+## Quick start
+
+Clone this repository or extract its ZIP. Open PowerShell in the folder containing app.py. Python 3.12 is recommended. See [readme.txt](readme.txt) for macOS, Linux, and a first-play walkthrough.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -11,6 +15,15 @@ py -3.12 -m venv .venv
 Open http://127.0.0.1:5000 and register. To restart, run the last command again. Stop with Ctrl+C.
 
 The local server creates instance/pokemon.db on first launch. Accounts and teams persist. Sessions expire on restart unless you set SECRET_KEY in .env. Keep that file private. For a custom SQLALCHEMY_DATABASE_URI, install the appropriate database driver and run python -m flask --app app db upgrade with the virtual environment active before starting. Back up existing databases first. Older catches with incorrect stats can be removed and caught again.
+
+## Adventure
+
+Recruit a team member and open **Adventure → Fern Hollow**. Catch or knock out an opponent to clear the trail. Each first clear earns 10 coins. Complete four trails per region to unlock its guardian and open the next region, where available. Explore the Ember Coast, Moonlit Isles, and Skyfall Range. Each guardian awards 30 coins for the first knockout victory.
+
+- Weaken wild opponents before trying a catch. At 25% HP or less, a standard catch is guaranteed. A failed throw costs a turn. Guardians cannot be caught.
+- Switch teammates during an encounter for one turn. Remaining HP carries over between switches. The next available teammate replaces a fainted one. Return to Adventure to resume a saved encounter.
+- An hourly hotspot raises the rare encounter chance from 5% to 25%. In the Shop, a Trail Net costs 10 coins and adds 20 percentage points to one attempt. A Star Snare costs 25 coins and guarantees a catch after damage.
+- Adventure shares audio preferences with Battle. The map theme fades into regional or guardian music. If autoplay is blocked, use **Tap to resume audio**.
 
 ## Live matches
 
@@ -49,7 +62,7 @@ Stop the server and back up the instance folder outside the repository. Merge th
 
 - Home shows trainer levels and six badges. Earn 10 XP per species collected, 20 per finished live or solo match and an extra 30 for a win. Each 100 XP gives one level. Forfeits and classic power comparisons are excluded. Trainer XP and team XP are separate.
 - Claim 20 coins and a reserve potion on Home once per UTC date. Full potion storage only awards coins.
-- Dex keeps a searchable list of seen and collected forms. Successful lookups and new matches mark discoveries. Active members and saved species XP contribute to past catches. The old version did not retain every search. A sixth catch goes to storage. Store a member from My team and use Dex to return it or swap with an active slot. XP stays with the trainer.
+- Dex keeps a searchable list of seen and collected forms. Successful lookups and new matches mark discoveries. Active members and saved species XP contribute to past catches. The old version did not retain every search. A sixth catch goes to storage. Store a member from My Team and use Dex to return it or swap with an active slot. XP stays with the trainer.
 - Battle offers Easy, Medium, Hard and Expert practice. Easy uses neutral moves with reduced stats. Medium mixes reliable and tactical plays. Hard favors effective status moves and healing. Expert can switch to improve a matchup. Difficulty changes the opponent's strength, not the rewards.
 - New result screens include direct damage dealt, damage taken including poison, knockouts and the team's MVP by knockouts then direct damage. Practice history keeps the latest 20 results visible separately. Older matches retain scores where recorded and cannot supply missing damage data.
 - Music plays a battle loop and separate victory and defeat themes. Turn on Music and interact with the page to enable browser audio.

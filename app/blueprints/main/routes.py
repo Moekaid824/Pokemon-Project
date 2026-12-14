@@ -782,3 +782,122 @@ def trade_updates():
         (Trade.receiver==uid)|(Trade.sender==uid)).all()
     return dict(incoming=sum(r.receiver==uid and r.status=='pending' for r in rows),
                 revision=sum(r.version for r in rows)),200,{'Cache-Control':'no-store'}
+
+
+@main.route('/adventure', methods=['GET', 'POST'])
+@login_required
+def adventure():
+    from app.trail import STOPS, REGIONS, BOSSES, candidates, begin, advance, odds
+    form = FlaskForm()
+    data = journal(current_user)
+    count = data.get('trail_clears', 0)
+    game = data.get('trail')
+    team = roster(current_user)
+    owned = set(data['box']) | {p['name'].lower() for p in team}
+    if game and not game.get('party'):
+        # Upgrade a lead-only save without resetting damage or changing its opponent.
+        lead = game['teams'][0][0]
+        game['teams'][0].extend([p for p in team if p['name'] != lead['name']][:TEAM_LIMIT-1])
+        game['party'] = True
+    unlocked = min(count//4, len(REGIONS)-1)
+    region = request.args.get('region', unlocked, type=int)
+    if game:
+        region = game['index']//4
+    if not 0 <= region <= unlocked:
+        region = unlocked
+    roaming = int(time.time()//3600) % min(4, count-region*4+1) + region*4
+    back = redirect(url_for('main.adventure', region=region))
+    if request.method == 'GET':
+        options = moves(game['teams'][0][0], game['teams'][1][0]) if game else {}
+        return render_template('adventure.html', form=form, stops=STOPS, count=count, game=game,
+                               team=team, options=options, odds=odds(game) if game else 0,
+                               region=region, regions=REGIONS, bosses=BOSSES, roaming=roaming,
+                               duplicate=game and game['info']['pokemon_name'] in owned)
+    if not form.validate_on_submit():
+        abort(400)
+    if request.form.get('revision', type=int) != current_user.revision:
+        flash('This trail has changed. Check your current turn.', 'warning')
+        return back
+    action = request.form.get('action','')
+    if not game:
+        index = request.form.get('stop', type=int)
+        boss = 'boss' in request.form
+        if boss:
+            index = request.form.get('boss',type=int)
+            if index is None or index%4 != 3 or count <= index:
+                abort(400)
+        if action != 'start' or not team or index not in range(min(count+1,len(STOPS))):
+            abort(400)
+        back = redirect(url_for('main.adventure',region=index//4))
+        pool = candidates(index, owned)
+        if not pool:
+            pool = candidates(index, set())
+        info = lookup(secrets.choice(pool))
+        if not info:
+            cached = Catch.query.filter(Catch.pokemon_name.in_(pool)).first()
+            if not cached:
+                return back
+            info = {c.name:getattr(cached,c.name) for c in Catch.__table__.columns if c.name!='id'}
+            flash('Using a locally saved encounter.', 'warning')
+        name = info['pokemon_name']
+        data['trail'] = begin(index,team,info,boss)
+        data['trail']['rare'] = not boss and secrets.randbelow(100) < (25 if index==roaming else 5)
+        data.setdefault('seen_art',{})[name] = info['front_shiny_url']
+        current_user.progress = data
+        discover(current_user,[name])
+    elif action == 'leave':
+        data.pop('trail')
+        current_user.progress = data
+        flash('Back at camp. Your route progress is saved.', 'success')
+    else:
+        info = game['info']
+        name = info['pokemon_name']
+        if action == 'catch' and name in owned:
+            flash('You already own this species. Win by knockout or leave.', 'warning')
+            return back
+        item = request.form.get('gear') if action=='catch' else None
+        if item:
+            if item not in ('net','snare') or data[item] < 1 or odds(game)>=100:
+                abort(400)
+            data[item] -= 1
+        try:
+            outcome = advance(game,action,item)
+        except ValueError:
+            abort(400)
+        if outcome != 'active':
+            data.pop('trail')
+        if outcome == 'lost':
+            reason = 'Your lead fainted.' if len(game['teams'][0])==1 else 'Your team fainted.'
+            flash(reason+' Your team has recovered.', 'warning trail-lost')
+        if outcome in ('won','caught'):
+            if outcome == 'caught':
+                member = Catch.query.filter_by(pokemon_name=name).first()
+                if member is None:
+                    member = Catch()
+                    member.from_dict(info)
+                    db.session.add(member)
+                data.setdefault('pictures',{})[name] = info['front_shiny_url']
+                data.setdefault('variants',{})[name] = 'Rare' if game.get('rare') else 'Standard'
+                if len(team) >= TEAM_LIMIT:
+                    data['box'].append(name)
+                    destination = 'Dex storage'
+                else:
+                    current_user.caught_pokemon.append(member)
+                    destination = 'My Team'
+                flash(f'Caught {name.title()}! Added to {destination}.', 'success trail-caught')
+            else:
+                flash(f'You knocked out {name.title()}.', 'success trail-won')
+            if game.get('boss') and region not in data.setdefault('guardians',[]):
+                data['guardians'].append(region)
+                data['coins'] += 30
+                flash(BOSSES[region]+' defeated · +30 coins!', 'success')
+            if game['index'] == count:
+                data['trail_clears'] = count+1
+                data['coins'] += 10
+                message = STOPS[count+1][0]+' unlocked' if count+1<len(STOPS) else 'All regions cleared'
+                flash(message+' · +10 coins!', 'success')
+        current_user.progress = data
+        if outcome == 'caught':
+            discover(current_user,[name],caught=True)
+    db.session.commit()
+    return back

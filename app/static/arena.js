@@ -184,7 +184,7 @@
     await effects(page);
     const ending=!!fresh.querySelector('.finish') && !!document.querySelector('.field');
     const previous=[...document.querySelectorAll('.field .sprite')].map(el=>el.dataset.name);
-    document.querySelector('main').replaceWith(fresh);
+    window.leagueReplace(document.querySelector('main'),fresh);
     sync();
     if(document.body.classList.contains('moving')){
       document.querySelectorAll('.field .sprite').forEach((el,i)=>{

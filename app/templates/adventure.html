@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% set title='Adventure' %}
+{% block content %}
+<script defer src="/static/expedition-audio.js?v=2"></script>
+<script defer src="/static/trail.js?v=4"></script>
+<div role="status" id="trailfeedback" hidden></div>
+{% set start=region*4 %}
+{% set cleared=[4,count-start]|min %}
+<form method="post" class="trail" data-region="{{ region }}" data-pos="{{ game.index if game else start+[3,cleared]|min }}">
+  {{ form.hidden_tag() }}
+  <input type="hidden" name="revision" value="{{ current_user.revision }}">
+  <div class="trail-audio" role="group" aria-label="Adventure audio">
+    <button type="button" hidden data-resume>Tap to resume audio</button>
+    <button type="button" data-audio="sound">Sound</button>
+    <button type="button" data-audio="music">Music</button>
+  </div>
+  <div class="trailhead">
+    <div><small>Adventure · {{ cleared }}/4 cleared · {{ progress.coins }} coins</small><h1>{{ bosses[region] if game and game.boss else stops[game.index][0] if game else regions[region] }}</h1></div>
+    <a href="/team">{{ game.teams[0][0].name ~ ' leads' if game else team[0].name ~ ' leads' if team else 'My Team' }} →</a>
+  </div>
+  {% if not game %}
+  <div class="regions">
+  {% for name in regions %}
+    {% if count>=loop.index0*4 %}<a href="?region={{ loop.index0 }}" {% if region==loop.index0 %}aria-current="page"{% endif %}>{{ name }}</a>
+    {% else %}<span>{{ name }} · Locked</span>{% endif %}
+  {% endfor %}
+  </div>
+  <div class="atlas">
+    <section aria-label="Trail map" class="coast">
+      {% for name,kinds,_,x,y,scale in stops[start:start+4] %}
+      {% set idx=start+loop.index0 %}
+      <a style="left:{{ x }}%;top:{{ y }}%" href="#stop{{ loop.index }}" aria-label="{{ name }} details" class="{{ 'next' if idx==count else 'done' if idx<count else 'locked' }}">
+       <b>{{ '✓' if idx<count else loop.index }}</b><span>{{ name }}</span>
+      </a>
+      {% endfor %}
+    </section>
+    <section class="panel itinerary">
+      <h2>{{ 'Region cleared!' if cleared==4 else 'Choose a trail' }}</h2>
+      {% if not team %}<p><a href="/pokemon">Recruit your first team member →</a></p>{% endif %}
+      {% for name,kinds,_,x,y,scale in stops[start:start+4] %}
+      {% set idx=start+loop.index0 %}
+      <div id="stop{{ loop.index }}" tabindex="-1">
+       <div><strong>{{ loop.index }}. {{ name }}</strong><br><span>{{ kinds }} · {{ scale }}% stats{% if idx==roaming %}<br>✦ Rare hotspot · 25%{% endif %}</span></div>
+       {% if idx<=count and team %}
+       <button name="stop" value="{{ idx }}" aria-label="Explore {{ name }}" class="{{ 'gold' if idx==count }}">{{ 'Explore' if idx==count else 'Revisit' }}</button>
+       {% else %}<span>{{ 'Locked' if idx>count else 'Need lead' }}</span>{% endif %}
+      </div>
+      {% endfor %}
+      {% if cleared==4 and team %}
+      <button name="boss" value="{{ start+3 }}">{{ 'Rematch' if region in progress.get('guardians',[]) else 'Challenge' }} {{ bosses[region] }}</button>
+      {% endif %}
+      <input type="hidden" name="action" value="start">
+    </section>
+  </div>
+  <p class="notes">A roaming hotspot changes hourly among open trails. Rare encounters occur 25% of the time there and 5% elsewhere. Clear four trails to challenge the regional guardian for a one-time 30 coins.</p>
+  <p class="notes">Catch or knock out a wild opponent to open the next trail. Earn 10 coins per first clear. Wild stats scale by area. Catches join at normal strength.</p>
+  {% else %}
+  {% set lead=game.teams[0][0] %}{% set foe=game.teams[1][0] %}
+  <section data-effect="{{ game.get('player_effect','') }}" data-reply="{{ game.get('event',{}).get('effect','') }}" class="wild scene{{ game.index }}" data-boss="{{ 1 if game.boss else 0 }}">
+    {% for p in [lead,foe] %}
+    <div><small>{{ 'Your lead' if loop.first else 'Guardian' if game.boss else '✦ Rare' if game.rare else 'Wild' }}</small>
+      {% if p.sprite %}<img src="{{ p.sprite }}" alt="" onerror="this.style.visibility='hidden'">{% endif %}
+      <h2>{{ p.name }}</h2>{{ p.types|join(' / ')|title }}
+      <progress aria-label="{{ p.name }} health" max="{{ p.maximum }}" value="{{ p.hp }}"></progress>
+      <strong>{{ p.hp }} / {{ p.maximum }} HP</strong>
+    </div>
+    {% endfor %}
+  </section>
+  {% if game.teams[0]|length>1 %}
+  <section class="trail-bench" aria-label="Switch teammate">
+    <strong>Switch teammate <span>· Uses one turn</span></strong>
+    <div>
+    {% for p in game.teams[0][1:] %}
+      <button name="action" value="swap-{{ loop.index }}" {% if not p.hp %}disabled{% endif %}>
+        {% if p.sprite %}<img src="{{ p.sprite }}" alt="" onerror="this.hidden=true">{% endif %}
+        <span>{{ p.name }}<br><small>{{ (p.hp|string) ~ ' / ' ~ (p.maximum|string) ~ ' HP' if p.hp else 'Fainted' }}</small></span>
+      </button>
+    {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+  <section class="panel trailmoves">
+    <div aria-live="polite">{% if game.get('event',{}).get('knockout') %}<strong>{{ lead.name }} entered the fight.</strong>{% endif %}{% for line in game.log[:2]|reverse %}<div>{{ line }}</div>{% else %}You move first. {{ 'Defeat the guardian by knockout.' if game.boss else 'Weaken the wild opponent before trying a catch.' }}{% endfor %}</div>
+    <div class="choices">
+    {% for key,m in options.items() %}
+      <button name="action" value="{{ key }}" {% if not m.factor %}disabled{% endif %}>{{ m.label }}<span>{{ m.damage }} dmg · {{ m.accuracy }}% hit{{ ' · Guard' if key=='guard' }}{{ ' · KO risk' if m.damage>=foe.hp }}</span></button>
+    {% endfor %}
+    </div>
+    {% if not game.boss %}
+    {% if not duplicate %}
+    <div class="gear">
+      <label>Capture gear
+      <select name="gear" {% if odds==100 %}disabled{% endif %}>
+        <option value="">Standard · Free</option>
+        {% for key,label in [('net','Trail net'),('snare','Star snare')] %}
+        <option value="{{ key }}" {% if not progress[key] %}disabled{% endif %}>{{ label }} · {{ progress[key] }} left</option>
+        {% endfor %}
+      </select></label>
+      <a href="/shop">Shop →</a>
+    </div>
+    {% endif %}
+    <button data-chance="{{ odds }}" name="action" value="catch" class="gold" {% if not odds or duplicate %}disabled{% endif %}>{{ 'Already owned' if duplicate else 'Catch · '~odds~'%' if odds else 'Damage the opponent first' }}</button>
+    {% endif %}
+    <p>Guard reduces the next hit by half. {% if not game.boss %}At 25% HP or less, a catch is guaranteed. Failed attempts give your opponent a turn. Knockouts end the encounter. {% endif %}A switch uses your turn. When a teammate faints, the next one enters automatically. Everyone heals after the encounter.</p>
+    <button name="action" value="leave">Leave encounter</button>
+  </section>
+  {% endif %}
+</form>
+{% endblock %}
