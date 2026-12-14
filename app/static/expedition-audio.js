@@ -98,6 +98,7 @@
   function action(key,effect){
     if(!on.sound || key==='leave') return;
     if(key.startsWith('swap-')) return chime([440,660,880]);
+    if(key==='salve') return chime([440,554,659]);
     if(key==='catch') return chime([392,523,659]);
     if(effect==='miss') return note(effects,780,240,.17);
     note(effects,key==='burst'?820:560,115,.16);

@@ -1,0 +1,6 @@
+{% macro badge(value) -%}
+{% if value == '🤖' %}🤖{% else %}
+{% set name, src = avatar_info(value) %}
+<i class="trainer-icon" title="{{ name|title }}" data-icon="{{ name }}"><img alt="{{ name|title }}" loading="lazy" src="{{ src }}" onerror="this.hidden=true"><b aria-hidden="true">{{ name[0]|upper }}</b></i>
+{% endif %}
+{%- endmacro %}

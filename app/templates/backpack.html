@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% set title='Backpack' %}
+{% block content %}
+<section class="hero packhead">
+  <div><small>Trainer inventory · {{ progress.coins }} coins</small>
+  <h1>Backpack</h1>
+  <p>{{ 'An encounter is in progress.' if progress.get('trail') else 'Choose an item to see where to use it.' }}</p></div>
+  <a class="btn" href="/shop">Visit shop →</a>
+</section>
+{% set links={'net':('/adventure','Capture gear'),'snare':('/adventure','Capture gear'),'salve':('/adventure','Adventure'),'reserve':('/battle','Battle'),'stone':('/team','My Team'),'kit':('/team','My Team')} %}
+<div class="baggrid">
+{% for key,item in items.items() %}
+  {% set qty=progress[key] %}
+  <section class="panel supply {{ key }}">
+    <div class="supplyrow"><span aria-hidden="true">{{ {'salve':'✜','net':'⌗','snare':'✦','stone':'◈','reserve':'✚','kit':'⚙'}[key] }}</span>
+    <div><small>{{ 'Permanent' if key=='kit' else 'Auto-use' if key=='reserve' else 'Consumable' }}</small><h2>{{ item[0] }}</h2></div></div>
+    <p>{{ item[2] }}</p>
+    <div class="stock"><strong>{{ qty }} / 3 {{ 'equipped' if key=='kit' else 'owned' }}</strong>
+    {% for i in range(3) %}<i class="{{ 'filled' if i<qty }}" aria-hidden="true"></i>{% endfor %}</div>
+    <a href="{{ links[key][0] if qty else '/shop#'+key }}">{{ links[key][1] if qty else 'Shop · '~item[1]~' coins' }} →</a>
+  </section>
+{% endfor %}
+</div>
+{% endblock %}

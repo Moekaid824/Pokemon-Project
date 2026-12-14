@@ -8,7 +8,7 @@ from app.arena import TYPES, roster, moves, resolve, choose, records
 from app.training import account, lineup, training, supply, award, ITEMS
 from app.models import Duel, Seat, Trade
 from app.circuit import GYMS, VENUES, TITLES, snapshot, prepare, honor, trade_pair, retire_offers, portrait
-from flask import abort, session
+from flask import abort, session, current_app
 from app.league import QUESTS, quest_log, track_match
 from app.league import (DIFFICULTIES, discover, journal, opponents_for,
                         report, today, trainer_card)
@@ -30,10 +30,34 @@ def opponents():
     return User.query.filter(User.id != current_user.id, User.caught_pokemon.any()).all()
 
 
+@main.get('/guide')
+def guide():
+    return render_template('guide.html')
+
+
 @main.route('/')
 @login_required
 def home():
     return render_template('home.html', tasks=QUESTS, daily_log=quest_log(account(current_user)), users=opponents(), team=lineup(current_user), card=trainer_card(current_user), form=FlaskForm())
+
+
+def fetch_species(name):
+    """Fetch and normalize the same species data for gameplay and demo lineups."""
+    response = requests.get(f'https://pokeapi.co/api/v2/pokemon/{name}/', timeout=8)
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()
+    data = response.json()
+    stats = {item['stat']['name']: item['base_stat'] for item in data['stats']}
+    return dict(pokemon_name=data['name'],
+                ability_name=data['abilities'][0]['ability']['name'],
+                base_experience=data['base_experience'],
+                front_shiny_url=data['sprites'].get('front_default') or data['sprites'].get('front_shiny'),
+                shiny=data['sprites'].get('front_shiny'),
+                attack_stat=stats['attack'], hp_stat=stats['hp'], defense_stat=stats['defense'])
+
+
+LOOKUP_ERRORS = (requests.RequestException, ValueError, TypeError, KeyError, IndexError, AttributeError)
 
 
 def lookup(name):
@@ -42,20 +66,16 @@ def lookup(name):
         flash('Enter a Pokémon name or number.', 'warning')
         return
     try:
-        response = requests.get(f'https://pokeapi.co/api/v2/pokemon/{name}/', timeout=8)
-        if response.status_code == 404:
+        info = fetch_species(name)
+        if not info:
             flash('No Pokémon found with that name or number.', 'warning')
-            return
-        response.raise_for_status()
-        data = response.json()
-        stats = {item['stat']['name']: item['base_stat'] for item in data['stats']}
-        return dict(pokemon_name=data['name'],
-                    ability_name=data['abilities'][0]['ability']['name'],
-                    base_experience=data['base_experience'],
-                    front_shiny_url=data['sprites'].get('front_default') or data['sprites'].get('front_shiny'),
-                    shiny=data['sprites'].get('front_shiny'),
-                    attack_stat=stats['attack'], hp_stat=stats['hp'], defense_stat=stats['defense'])
-    except (requests.RequestException, ValueError, TypeError, KeyError, IndexError, AttributeError):
+        return info
+    except LOOKUP_ERRORS:
+        if current_app.config.get('DEMO'):
+            fallback = current_app.config['SAMPLE_LOOKUP'](name)
+            if fallback:
+                flash('PokéAPI unavailable. Using demo stats and a type emblem.', 'warning')
+                return fallback
         flash('Could not load Pokémon data. Please try again.', 'danger')
 
 
@@ -235,7 +255,7 @@ def battle_context():
         return {}
     duel = last_duel()
     token, message = signal(duel)
-    return dict(progress=account(current_user), portrait=portrait, token=token, message=message, duel=duel, types=TYPES,
+    return dict(signout_form=FlaskForm(), progress=account(current_user), portrait=portrait, token=token, message=message, duel=duel, types=TYPES,
                 ongoing=bool(duel and not expired(duel) and duel.status in ('pending','active')),
                 history=results() if request.endpoint in ('main.battle','main.home') else [])
 
@@ -486,6 +506,12 @@ def practice():
         db.session.rollback()
         flash('Finish your current match and check your lineup first.', 'warning')
     return redirect(url_for('main.battle'))
+
+
+@main.get('/backpack')
+@login_required
+def backpack():
+    return render_template('backpack.html', items=ITEMS)
 
 
 @main.route('/shop',methods=['GET','POST'])
@@ -855,6 +881,10 @@ def adventure():
         if action == 'catch' and name in owned:
             flash('You already own this species. Win by knockout or leave.', 'warning')
             return back
+        if action == 'salve':
+            if data['salve'] <= 0:
+                abort(400)
+            data['salve'] -= 1
         item = request.form.get('gear') if action=='catch' else None
         if item:
             if item not in ('net','snare') or data[item] < 1 or odds(game)>=100:

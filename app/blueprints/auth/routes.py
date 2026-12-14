@@ -1,4 +1,5 @@
-from flask import render_template, request, flash, redirect, url_for
+from flask_wtf import FlaskForm
+from flask import abort, render_template, request, flash, redirect, url_for
 from app.blueprints.auth.forms import LoginForm, RegisterForm, EditProfileForm
 from . import auth
 from app.models import User
@@ -27,13 +28,14 @@ def login():
 
 
 
-@auth.route('/logout', methods=['GET'])
+@auth.post('/logout')
 @login_required
 def logout():
-    if current_user:
-        logout_user()
-        flash('You have logged out!', 'warning')
-        return redirect(url_for('auth.login'))
+    if not FlaskForm().validate_on_submit():
+        abort(400)
+    logout_user()
+    flash('You have logged out!', 'warning')
+    return redirect(url_for('auth.login'))
 
 
 
@@ -70,7 +72,11 @@ def register():
 @auth.route('/edit_profile', methods=['GET', 'POST'])
 @login_required
 def edit_profile():
+    from app.avatars import avatar_name, portrait_choices
     form = EditProfileForm(obj=current_user)
+    form.avatar.choices = portrait_choices(current_user)
+    if request.method == 'GET':
+        form.avatar.data = current_user.avatar if current_user.avatar in dict(form.avatar.choices) else avatar_name(current_user.avatar)
     if request.method == 'POST' and form.validate_on_submit():
 
         new_user_data = {

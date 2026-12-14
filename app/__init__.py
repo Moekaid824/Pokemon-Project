@@ -11,12 +11,28 @@ db = SQLAlchemy()
 migrate = Migrate()
 moment = Moment()
 
-def create_app():
+VERSION = '1.0.0'
+
+
+def create_app(overrides=None):
     # Init app
     app = Flask(__name__)
 
     # Link the config
     app.config.from_object(Config)
+    app.config.update(LEAGUE_VERSION=VERSION, MAX_CONTENT_LENGTH=128*1024,
+                      SESSION_COOKIE_SAMESITE='Lax', REMEMBER_COOKIE_SAMESITE='Lax')
+    if overrides:
+        app.config.update(overrides)
+
+    @app.after_request
+    def browser_headers(response):
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['X-Frame-Options'] = 'DENY'
+        response.headers['Referrer-Policy'] = 'same-origin'
+        response.headers['Content-Security-Policy'] = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+        return response
+
 
     # Register Packages
     login.init_app(app)
@@ -32,6 +48,9 @@ def create_app():
     # Importing Blueprints
     from .blueprints.main import main
     from .blueprints.auth import auth
+
+    from .avatars import avatar_info
+    app.jinja_env.globals.update(avatar_info=avatar_info)
 
     # Register Blueprints
     app.register_blueprint(main)

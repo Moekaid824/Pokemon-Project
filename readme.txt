@@ -1,8 +1,17 @@
-Pokémon League
-==============
+Pokémon League 1.0
+==================
 
 Build a five-member team, explore three regions, and challenge other trainers.
 The game runs in a browser with a Python Flask server and a local SQLite database.
+
+Demo and existing installations
+-------------------------------
+After installing dependencies, run python demo.py in the active virtual environment.
+Open http://127.0.0.1:5050 and choose River or Ashen. This local demo uses temporary
+teams with regular PokéAPI sprites and stats. Offline starters use sample stats and type emblems. Ctrl+C clears demo progress.
+For the regular game use python app.py on port 5000. Open Player guide in the footer.
+Before updating, stop the server, save local edits and back up the instance folder.
+The update from 55149c5 needs no additional database migration.
 
 Getting started on Windows
 --------------------------
@@ -46,7 +55,9 @@ Your first adventure
    New species lookups and remote artwork require internet access.
 2. Open My Team. Slot 1 leads the next encounter. Drag a portrait or use
    Move to reorder your team. Extra catches go to Dex storage.
-3. Open Adventure and explore Fern Hollow. Damage the wild opponent before
+3. Open Adventure. Click a trail marker or focus the map and move with
+   WASD or the arrow keys. Press Enter near Fern Hollow to explore.
+   Damage the wild opponent before
    attempting a catch. At 25% HP or less, the standard catch is guaranteed.
    A failed catch gives the opponent a turn.
 4. Select a teammate to switch. Switching costs a turn and preserves HP.
@@ -59,6 +70,8 @@ Your first adventure
 The Ember Coast, Moonlit Isles, and Skyfall Range have 12 trails in total.
 An hourly hotspot raises the chance of a rare encounter from 5% to 25%.
 The Shop sells Trail Nets and Star Snares to improve capture odds.
+Open Backpack from Home, Adventure, or Shop to check supplies. A Field
+Salve costs 12 coins and restores up to 30 HP in Adventure. It uses a turn.
 Return to Adventure to resume an unfinished encounter.
 
 Other ways to play

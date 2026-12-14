@@ -137,7 +137,7 @@ def play(state, action):
 
 
 def records(users, battles):
-    board = {u.id: dict(id=u.id, avatar=u.avatar or '🦊', name=u.first_name, wins=0, losses=0, draws=0) for u in users}
+    board = {u.id: dict(id=u.id, avatar=u.avatar, name=u.first_name, wins=0, losses=0, draws=0) for u in users}
     for b in battles:
         if None in (b.attacker_score, b.defender_score):
             continue

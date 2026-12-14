@@ -54,6 +54,15 @@ def advance(game, action, item=None):
         game['log'].insert(0, 'The catch failed!')
         game['turn'] = 1
         game['round'] += 1
+    elif action == 'salve':
+        amount = min(30,lead['maximum']-lead['hp'])
+        if amount <= 0 or lead['hp'] <= 0:
+            raise ValueError
+        lead['hp'] += amount
+        game['event'] = dict(effect='heal')
+        game['log'].insert(0, f"{lead['name']} recovered {amount} HP.")
+        game['turn'] = 1
+        game['round'] += 1
     elif action.startswith('swap-'):
         play(game, action)
     elif action in moves(lead, foe):

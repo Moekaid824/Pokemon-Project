@@ -127,6 +127,7 @@
     }
     if (!prefs.motion || matchMedia('(prefers-reduced-motion: reduce)').matches || !field.animate) return;
     react(field,ev,card,receiver);
+    if(hit) window.elementArc?.(field,ev.kind,card,receiver,440);
     const bounds=field.getBoundingClientRect();
     const points=[...field.querySelectorAll('.sprite')].map(node=>{
       const r=node.getBoundingClientRect();

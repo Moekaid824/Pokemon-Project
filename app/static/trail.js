@@ -16,19 +16,75 @@
   function marker(form,from){
     const map=form.querySelector('.coast');
     if(!map) return;
-    const points=map.querySelectorAll('a');
-    const dest=points[Number(form.dataset.pos)%4];
+    const points=[...map.querySelectorAll('a')];
+    const panel=form.querySelector('.travel');
+    const enter=panel.querySelector('button');
     const pin=document.createElement('i');
     pin.className='traveller';
     pin.setAttribute('aria-hidden','true');
     pin.style.background='url("/static/traveller.svg") center/contain no-repeat';
-    pin.style.left=dest.style.left;
-    pin.style.top=dest.style.top;
     map.append(pin);
-    if(enabled() && from && from!==dest){
-      pin.animate([{left:from.style.left,top:from.style.top},{left:dest.style.left,top:dest.style.top}],
-                  {duration:720,easing:'ease-in-out'});
+    panel.hidden=false;
+    const pos=p=>[parseFloat(p.style.left),parseFloat(p.style.top)];
+    const dest=points[Number(form.dataset.pos)%4];
+    let [x,y]=pos(from || dest), frame, nearby;
+    function draw(){
+      pin.style.left=x+'%';
+      pin.style.top=y+'%';
+      let nearest=-1, distance=10;
+      points.forEach((p,i)=>{
+        const [a,b]=pos(p), d=Math.hypot(a-x,(b-y)*.7);
+        if(d<distance){distance=d;nearest=i;}
+      });
+      if(nearby===nearest) return;
+      nearby=nearest;
+      points.forEach((p,i)=>p.classList.toggle('near',i===nearest));
+      const point=points[nearest];
+      const locked=point?.classList.contains('locked');
+      enter.disabled=!point || locked || !form.querySelector('[name=stop]');
+      panel.querySelector('strong').textContent=point
+        ? point.querySelector('span').textContent+(locked?' · Locked':'')
+        : 'Move closer to a trail marker';
     }
+    function walk(a,b,instant=false){
+      cancelAnimationFrame(frame);
+      const start=performance.now(), dx=a-x, dy=b-y, ox=x, oy=y;
+      const duration=instant||!enabled()?0:Math.min(800,Math.hypot(dx,dy)*17);
+      function tick(now){
+        if(!map.isConnected) return;
+        const t=duration?Math.min(1,(now-start)/duration):1;
+        x=ox+dx*t; y=oy+dy*t;
+        pin.style.rotate=t<1?Math.sin(t*24)*5+'deg':'0deg';
+        draw();
+        if(t<1) frame=requestAnimationFrame(tick);
+      }
+      tick(start);
+    }
+    walk(...pos(dest));
+    enter.onclick=()=>{
+      const btn=form.querySelector('[name=stop][value="'+(Number(form.dataset.region)*4+nearby)+'"]');
+      if(btn && !enter.disabled) btn.click();
+    };
+    map.onclick=e=>{
+      e.preventDefault();
+      if(busy) return;
+      map.focus({preventScroll:true});
+      const point=e.target.closest('a');
+      if(point) return walk(...pos(point));
+      const r=map.getBoundingClientRect();
+      walk(Math.max(3,Math.min(97,100*(e.clientX-r.left)/r.width)),
+           Math.max(10,Math.min(96,100*(e.clientY-r.top)/r.height)));
+    };
+    map.onkeydown=e=>{
+      if(e.ctrlKey||e.metaKey||e.altKey||busy) return;
+      const key=e.key.toLowerCase();
+      if(key==='enter' && e.target===map){e.preventDefault();enter.click();return;}
+      const d={arrowup:[0,-5],w:[0,-5],arrowdown:[0,5],s:[0,5],
+               arrowleft:[-3,0],a:[-3,0],arrowright:[3,0],d:[3,0]}[key];
+      if(!d) return;
+      e.preventDefault();
+      walk(Math.max(3,Math.min(97,x+d[0])),Math.max(10,Math.min(96,y+d[1])),true);
+    };
   }
   marker(document.querySelector('.trail'));
   document.addEventListener('change',e=>{
@@ -38,10 +94,13 @@
     const extra={net:20,snare:100,'':0}[e.target.value];
     btn.textContent='Catch · '+Math.min(100,Number(btn.dataset.chance)+extra)+'%';
   });
-  async function animateTurn(old,action){
+  async function animateTurn(old,action,kind,reply){
     if(!enabled() || !old.querySelector('.wild') || action==='leave') return;
     const target=old.querySelector('.wild>div:last-child');
-    if(action.startsWith('swap-')){
+    if(action==='salve'){
+      const member=old.querySelector('.wild>div');
+      await member.animate([{}, {filter:'drop-shadow(0 0 14px #56ffbe)'},{}],320).finished;
+    }else if(action.startsWith('swap-')){
       await old.querySelector('.wild>div').animate([{}, {opacity:0,translate:'-24px 0'}],240).finished;
     }else if(action==='catch'){
       const orb=document.createElement('span');
@@ -52,8 +111,9 @@
       orb.remove();
     }else{
       const actor=old.querySelector('.wild img');
+      if(reply?.dataset.effect!=='miss') window.elementArc?.(old.querySelector('.wild'),kind,0,1,300);
       actor?.animate([{}, {translate:'24px -6px'},{}],280);
-      await target.animate([{}, {translate:'10px 0'},{}],{duration:200,delay:100}).finished;
+      if(reply?.dataset.effect!=='miss') await target.animate([{}, {translate:'10px 0'},{}],{duration:200,delay:100}).finished;
     }
   }
   async function depart(form,button){
@@ -100,7 +160,7 @@
       const messages=[...page.querySelectorAll('main > .alert')].map(el=>el.textContent);
       if(form.querySelector('.wild') && form.elements.revision.value!==fresh.elements.revision.value){
         window.trailAudio?.action(key,fresh.querySelector('.wild')?.dataset.effect);
-        await animateTurn(form,key).catch(()=>{});
+        await animateTurn(form,key,button.dataset.kind,fresh.querySelector(".wild")).catch(()=>{});
       }
       if(starting && fresh.querySelector('.wild')){
         await depart(form,button).catch(()=>{});
@@ -116,6 +176,10 @@
       window.trailAudio?.sync(fresh,outcome,wasWild);
       if(active && key.startsWith('swap-') && enabled()){
         fresh.querySelector('.wild>div').animate([{opacity:.3,translate:'-18px 0'},{}],260);
+      }
+      if(active && wasWild && enabled() && fresh.querySelector('.wild').dataset.reply==='hit'){
+        const field=fresh.querySelector('.wild');
+        window.elementArc?.(field,field.dataset.counter,1,0,300);
       }
       history.replaceState(null,'',res.url);
       marker(fresh,fresh.querySelectorAll('.coast a')[index]);

@@ -4,6 +4,7 @@ from pathlib import Path
 
 PATHS = json.loads(Path(__file__).with_name('paths.json').read_text())
 ITEMS = {
+    'salve': ('Field salve', 12, 'Restore up to 30 HP to your active teammate in Adventure. Uses one turn.'),
     'net': ('Trail net', 10, 'Adds 20 percentage points to one wild catch attempt.'),
     'snare': ('Star snare', 25, 'Guarantees one wild catch after you deal damage.'),
     'stone': ('Evolution stone', 55, 'Evolve an eligible level 2 member early. Level 3 evolutions stay free.'),

@@ -1,3 +1,4 @@
+{% from 'includes/avatar.html' import badge %}
 {% extends 'base.html' %}
 {% set title='Battle' %}
 {% macro controls() %}
@@ -12,7 +13,7 @@
 {% macro fighter(team,trainer,ours,mine) %}
   {% set p=team[0] %}
   <article class="side {{ 'blue' if ours else 'rose' }}">
-    <div class="label">{{ trainer.avatar or '🦊' }} {{ trainer.first_name }} {{ '· You' if ours else '' }}</div>
+    <div class="label">{{ badge(trainer.avatar) }} {{ trainer.first_name }} {{ '· You' if ours else '' }}</div>
     <div class="lead">
       <div class="sprite" data-name="{{ p.name }}" data-style="{{ 'float' if 'flying' in p.types or 'ghost' in p.types else 'heavy' if p.maximum >= 120 else 'ready' }}">{% if p.sprite %}<img src="{{ p.sprite }}" alt="" onerror="this.hidden=true">{% endif %}</div>
       <div class="vitals">

@@ -11,16 +11,21 @@
   </script>
   {% if request.endpoint=='main.battle' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='arena.css',v=12) }}">
-  <script defer src="{{ url_for('static',filename='arena.js',v=13) }}"></script>
+  <script defer src="{{ url_for('static',filename='arena.js',v=14) }}"></script>
   {% endif %}
   <link rel="stylesheet" href="/static/circuit.css?v=9">
   <link rel="stylesheet" href="/static/league.css?v=12">
   <script defer src="/static/league.js?v=12"></script>
   <link rel="stylesheet" href="/static/matchday.css?v=12">
   <link rel="stylesheet" href="/static/trail.css?v=3">
+  <link rel="stylesheet" href="/static/field.css?v=1">
+  {% if request.endpoint in ['main.adventure','main.battle'] %}
+  <script defer src="/static/element.js?v=1"></script>
+  {% endif %}
   {% if current_user.is_authenticated %}
   <script defer src="/static/position.js?v=1" data-trainer="{{ current_user.id }}"></script>
   {% endif %}
+  <link rel="stylesheet" href="/static/release.css?v=4">
   <style>
     .position-feedback{position:fixed;top:10px;left:50%;transform:translateX(-50%);max-width:92vw;width:max-content;padding:10px 16px;border-radius:12px;background:#163550;color:#fff;z-index:101;box-shadow:0 5px 14px #0003}
 
@@ -50,5 +55,9 @@
     {% endif %}
     {% block content %}{% endblock %}
   </main>
+  <footer class="edition"><span>Pokémon League · v{{ config.LEAGUE_VERSION }}</span>
+    {% if config.DEMO %}<strong>Demo · Temporary saves</strong>{% endif %}
+    <a href="/guide">Player guide</a>
+  </footer>
 </body>
 </html>

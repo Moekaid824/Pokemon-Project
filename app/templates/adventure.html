@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 {% set title='Adventure' %}
 {% block content %}
-<script defer src="/static/expedition-audio.js?v=2"></script>
-<script defer src="/static/trail.js?v=4"></script>
+<script defer src="/static/expedition-audio.js?v=3"></script>
+<script defer src="/static/trail.js?v=5"></script>
 <div role="status" id="trailfeedback" hidden></div>
 {% set start=region*4 %}
 {% set cleared=[4,count-start]|min %}
@@ -10,6 +10,7 @@
   {{ form.hidden_tag() }}
   <input type="hidden" name="revision" value="{{ current_user.revision }}">
   <div class="trail-audio" role="group" aria-label="Adventure audio">
+    <a href="/backpack">Backpack →</a>
     <button type="button" hidden data-resume>Tap to resume audio</button>
     <button type="button" data-audio="sound">Sound</button>
     <button type="button" data-audio="music">Music</button>
@@ -26,7 +27,8 @@
   {% endfor %}
   </div>
   <div class="atlas">
-    <section aria-label="Trail map" class="coast">
+    <div class="landscape">
+    <section aria-label="Trail map. Use arrow keys or WASD to move, Enter to explore." tabindex="0" class="coast">
       {% for name,kinds,_,x,y,scale in stops[start:start+4] %}
       {% set idx=start+loop.index0 %}
       <a style="left:{{ x }}%;top:{{ y }}%" href="#stop{{ loop.index }}" aria-label="{{ name }} details" class="{{ 'next' if idx==count else 'done' if idx<count else 'locked' }}">
@@ -34,6 +36,11 @@
       </a>
       {% endfor %}
     </section>
+    <div class="travel" hidden>
+      <div><strong aria-live="polite"></strong><span>Tap the map or move with WASD or arrow keys.</span></div>
+      <button type="button" class="gold" data-enter>Explore</button>
+    </div>
+    </div>
     <section class="panel itinerary">
       <h2>{{ 'Region cleared!' if cleared==4 else 'Choose a trail' }}</h2>
       {% if not team %}<p><a href="/pokemon">Recruit your first team member →</a></p>{% endif %}
@@ -56,7 +63,7 @@
   <p class="notes">Catch or knock out a wild opponent to open the next trail. Earn 10 coins per first clear. Wild stats scale by area. Catches join at normal strength.</p>
   {% else %}
   {% set lead=game.teams[0][0] %}{% set foe=game.teams[1][0] %}
-  <section data-effect="{{ game.get('player_effect','') }}" data-reply="{{ game.get('event',{}).get('effect','') }}" class="wild scene{{ game.index }}" data-boss="{{ 1 if game.boss else 0 }}">
+  <section data-counter="{{ game.get('event',{}).get('kind','neutral') }}" data-effect="{{ game.get('player_effect','') }}" data-reply="{{ game.get('event',{}).get('effect','') }}" class="wild scene{{ game.index }}" data-boss="{{ 1 if game.boss else 0 }}">
     {% for p in [lead,foe] %}
     <div><small>{{ 'Your lead' if loop.first else 'Guardian' if game.boss else '✦ Rare' if game.rare else 'Wild' }}</small>
       {% if p.sprite %}<img src="{{ p.sprite }}" alt="" onerror="this.style.visibility='hidden'">{% endif %}
@@ -83,8 +90,12 @@
     <div aria-live="polite">{% if game.get('event',{}).get('knockout') %}<strong>{{ lead.name }} entered the fight.</strong>{% endif %}{% for line in game.log[:2]|reverse %}<div>{{ line }}</div>{% else %}You move first. {{ 'Defeat the guardian by knockout.' if game.boss else 'Weaken the wild opponent before trying a catch.' }}{% endfor %}</div>
     <div class="choices">
     {% for key,m in options.items() %}
-      <button name="action" value="{{ key }}" {% if not m.factor %}disabled{% endif %}>{{ m.label }}<span>{{ m.damage }} dmg · {{ m.accuracy }}% hit{{ ' · Guard' if key=='guard' }}{{ ' · KO risk' if m.damage>=foe.hp }}</span></button>
+      <button data-kind="{{ m.kind }}" name="action" value="{{ key }}" {% if not m.factor %}disabled{% endif %}>{{ m.label }}<span>{{ m.damage }} dmg · {{ m.accuracy }}% hit{{ ' · Guard' if key=='guard' }}{{ ' · KO risk' if m.damage>=foe.hp }}</span></button>
     {% endfor %}
+    </div>
+    <div class="treatment">
+      <button name="action" value="salve" {% if not progress.salve or lead.hp>=lead.maximum %}disabled{% endif %}>Field salve · +{{ [30,lead.maximum-lead.hp]|min }} HP · {{ progress.salve }} left</button>
+      <span>Uses one turn</span>
     </div>
     {% if not game.boss %}
     {% if not duplicate %}

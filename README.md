@@ -1,6 +1,16 @@
-# Pokémon League
+# Pokémon League 1.0
 
 Build a five-member team, explore 12 trails across three regions, and challenge other trainers in this Flask game.
+
+[Watch the 21-second demo](docs/league-demo.mp4) · [Private multiplayer setup](Online-Play.md) · [Windows and Linux instructions](readme.txt)
+
+**Try it without an account.** After installing the dependencies below, run `python demo.py` and open [the demo](http://127.0.0.1:5050). Pick River, open Adventure, select a trail marker and explore. Try a move and switch your lead. Sign in as Ashen in a private window to test a live challenge. The demo loads the same PokéAPI sprites and stats as regular play. Search by name or number. If the service is unavailable, starter teams fall back to sample stats and emblems. Restart the demo to retry. The video shows the earlier emblem version. Stopping the demo clears its in-memory database. Keep this sample server local.
+
+![Move between trails on the Moonlit Isles map](docs/exploration.png)
+
+## How it works
+
+Flask handles sign-in, game rules, and persistence. SQLAlchemy stores trainer progress and turn snapshots in SQLite. The browser sends actions with a revision number so the server can reject stale turns. JavaScript updates encounters in place, polls for multiplayer changes, and draws elemental effects on Canvas. Web Audio generates the music and sound effects.
 
 ## Quick start
 
@@ -25,6 +35,16 @@ Recruit a team member and open **Adventure → Fern Hollow**. Catch or knock out
 - An hourly hotspot raises the rare encounter chance from 5% to 25%. In the Shop, a Trail Net costs 10 coins and adds 20 percentage points to one attempt. A Star Snare costs 25 coins and guarantees a catch after damage.
 - Adventure shares audio preferences with Battle. The map theme fades into regional or guardian music. If autoplay is blocked, use **Tap to resume audio**.
 
+### Exploration and inventory
+
+Click or tap on the map to move. For keyboard control, focus the map and use WASD or the arrow keys. Near an unlocked marker, press Enter or select Explore. The trail list also works without movement. The trainer can cross water on the map. Locked encounters remain unavailable until their prerequisites are met.
+
+Open **Backpack** from Home, Adventure, or Shop to check supplies and equipment. A Field Salve costs 12 coins and restores up to 30 HP during a wild encounter or guardian challenge. Healing uses your turn. The opponent can still attack in reply. Items are capped at three per kind.
+
+![Backpack with counts, item descriptions, and shortcuts](docs/backpack.png)
+
+The screenshots show a local demo trainer with sample progress.
+
 ## Live matches
 
 For the local upgrade, stop the server, back up instance/pokemon.db and merge the update into the folder containing app.py. Keep .venv and instance. Run python -m unittest and then python app.py with your environment active. The default SQLite database upgrades on launch.
@@ -46,7 +66,7 @@ The local type maps in app/typing_data.json and app/multipliers.json use the Pok
 
 The first move is reliable, the second has a higher critical chance, the third trades accuracy for power, and the fourth reduces incoming damage by half for one turn. Each option shows its damage before critical hits and remaining HP limits. Critical hits multiply damage by 1.5. Each trainer receives two potions per battle. Each restores up to 35 HP to the active member. Click an available teammate to switch. The move names and balancing are original to this project. The ten demo team members have hand-written sets. Other rosters use four moves based on type and attack.
 
-Sound and music are optional. Click inside the page to enable browser audio after a reload. Motion follows reduced-motion preferences until changed. Profile offers eight trainer icons.
+Sound and music are optional. Click inside the page to enable browser audio after a reload. Motion follows reduced-motion preferences until changed. Open Profile, choose from 13 starter portraits or search your caught species (including storage) and save changes. The header button names the mode you can switch to. The browser remembers that choice across tabs.
 
 ## Training and rewards
 
@@ -77,7 +97,7 @@ Stop the server and back up the instance directory first. Run `python -m unittes
 - Dex displays known portraits. Open Trades and choose Share storage to let all trainers browse stored members. Refresh after another trainer enables sharing. Private storage uses an agreed species name. Incoming offers update automatically on visible tabs. Both trainers must be outside matches to accept. Returning an offered member to the active lineup expires the offer.
 - See [Online-Play.md](Online-Play.md) for optional private hosting.
 
-## Summit update
+## Progression and game balance
 
 - Complete daily quests on Home, then claim up to 15 coins per UTC day. Forfeits do not count. Unclaimed rewards reset at midnight UTC.
 - In practice, Rain, Sun, Storm and Snow boost Water, Fire, Electric and Ice respectively by 15% for both sides before caps. Clear is the default. Competitive battles keep neutral weather.
@@ -85,3 +105,16 @@ Stop the server and back up the instance directory first. Run `python -m unittes
 - Win the three gym badges and Summit Cup in any order to unlock the championship. A championship win equips the Champion title. Switch titles in Circuit.
 - Filter Dex by type, check completed duel wins on Profile, and compare multiplayer win percentages in Standings.
 - Run `python balance_check.py` for 1,000 deterministic practice simulations. Each matchup uses synthetic five-member teams and repeats with the starting side reversed. The second series deliberately uses only Guard against Hard. It is a stress test, not a prediction of human win rates. The simulation leaves the database untouched.
+
+
+## Verification
+
+Run `python -m unittest` from the project root. Tests use temporary databases. The included GitHub Actions workflow runs the suite on Python 3.12 and 3.14 after pushes and pull requests.
+
+In the 1.0 simulation with seed 824, the starting team won 277 of 500 Hard versus Hard games (55.4%). The team restricted to Guard won 8 of 500 games against Hard (1.6%). The observed first-turn advantage is worth tracking in player matches. Version 1.0 keeps the combat rules unchanged.
+
+## Updating from the Adventure release
+
+Stop the server, back up the instance folder and save any local code edits. Apply the update at the repository root. Run the tests, restart with `python app.py` and refresh open tabs before playing. No additional schema migration is required from commit 55149c5. New passwords must contain 8 to 128 characters. Existing accounts can sign in as before. The Player guide is available from the footer.
+
+This is an unofficial fan project. Normal play uses PokéAPI for species data and remote sprites. The local development server and disposable demo are intended for local use.

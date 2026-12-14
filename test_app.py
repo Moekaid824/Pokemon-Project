@@ -25,8 +25,8 @@ class AppTest(unittest.TestCase):
         return self.client.post(path, data=data, follow_redirects=True)
 
     def signup(self, name):
-        credentials = dict(email=name+'@example.com', password='test123')
-        details = dict(first_name=name, last_name='Trainer', confirm_password='test123', **credentials)
+        credentials = dict(email=name+'@example.com', password='test1234')
+        details = dict(first_name=name, last_name='Trainer', confirm_password='test1234', **credentials)
         self.assertIn(b'successfully registered', self.post('/auth/register', **details).data)
         self.assertIn(b'already in use', self.post('/auth/register', **details).data)
         self.assertIn(b'Welcome back', self.post('/auth/login', **credentials).data)
@@ -41,7 +41,7 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.client.post('/caught_pokemon/example').status_code, 400)
         self.assertIn(b'Caught', self.post('/caught_pokemon/example').data)
         self.assertIn(b'already on', self.post('/caught_pokemon/example').data)
-        self.client.get('/auth/logout')
+        self.post('/auth/logout')
         self.signup('Beta')
         self.post('/caught_pokemon/example')
         self.assertIn(b'Waiting for Alpha', self.post('/battle', defender_id=1).data)
@@ -211,11 +211,22 @@ class AppTest(unittest.TestCase):
 
     def test_avatar(self):
         self.signup('One')
-        page=self.post('/auth/edit_profile',first_name='One',last_name='Trainer',
-                       email='one@example.com',avatar='🐼')
-        self.assertIn('🐼',page.text)
+        with self.app.app_context():
+            User.query.one().avatar='🐼'
+            db.session.commit()
+        page=self.client.get('/auth/edit_profile')
+        self.assertIn('data-icon="snorlax"',page.text)
+        self.assertEqual(page.text.count('name="avatar"'),13)
+        details=dict(first_name='One',last_name='Trainer',email='one@example.com')
+        self.post('/auth/edit_profile',avatar='invalid',**details)
         with self.app.app_context():
             self.assertEqual(User.query.one().avatar,'🐼')
+        page=self.post('/auth/edit_profile',avatar='gengar',**details)
+        self.assertIn('data-icon="gengar"',page.text)
+        self.assertIn('pokemon/94.png',page.text)
+        with self.app.app_context():
+            self.assertEqual(User.query.one().avatar,'gengar')
+        self.assertIn('data-icon="gengar"',self.client.get('/standings').text)
 
     def test_status_and_caps(self):
         from app.arena import resolve, moves
@@ -715,3 +726,120 @@ class AppTest(unittest.TestCase):
         page=self.trail_step('strike')
         self.assertIn('Muk entered the fight',page.text)
         self.assertEqual(400,self.trail_step('swap-1').status_code)
+
+    @patch('app.arena.randbelow',return_value=40)
+    @patch('app.trail.choice',return_value='strike')
+    def test_backpack_salve(self,*_):
+        self.assertIn('/auth/login',self.client.get('/backpack').location)
+        self.single()
+        self.assertIn('Field salve',self.client.get('/backpack').text)
+        self.post('/shop',buy='salve')
+        with patch('app.blueprints.main.routes.lookup',return_value=dict(self.wild_info(),hp_stat=110)):
+            self.trail_step('start',stop=0)
+        self.assertEqual(400,self.trail_step('salve').status_code)
+        self.trail_step('strike')
+        with self.app.app_context():
+            u=User.query.one()
+            version=u.revision
+            self.assertEqual(u.progress['salve'],1)
+            self.assertEqual(u.progress['coins'],38)
+        self.assertIn('recovered',self.trail_step('salve').text)
+        self.assertIn('trail has changed',self.trail_step('salve',revision=version).text)
+        self.assertEqual(400,self.trail_step('salve').status_code)
+        with self.app.app_context():
+            u=User.query.one()
+            self.assertEqual(u.progress['salve'],0)
+            self.assertEqual(u.progress['trail']['round'],5)
+
+    def test_signout_needs_post_and_token(self):
+        self.single()
+        self.assertEqual(self.client.get('/auth/logout').status_code,405)
+        self.assertEqual(self.client.post('/auth/logout').status_code,400)
+        self.assertEqual(self.client.get('/team').status_code,200)
+        self.post('/auth/logout')
+        self.assertEqual(self.client.get('/team').status_code,302)
+
+    def test_guide_and_headers(self):
+        page=self.client.get('/guide')
+        self.assertIn('From first catch',page.text)
+        self.assertIn('v1.0.0',page.text)
+        self.assertEqual(page.headers['X-Frame-Options'],'DENY')
+        self.assertIn('no-store',page.headers['Cache-Control'])
+        self.assertEqual(404,self.client.post('/demo').status_code)
+
+    @patch('app.blueprints.main.routes.requests.get',side_effect=requests.ConnectionError('offline'))
+    def test_disposable_demo(self,_):
+        from demo import demo_app
+        client=demo_app().test_client()
+        page=client.get('/auth/login')
+        token=re.search(rb'name="csrf_token"[^>]*value="([^"]+)"',page.data)[1].decode()
+        self.assertEqual(client.post('/demo',data=dict(player=1)).status_code,400)
+        self.assertEqual(client.post('/demo',data=dict(player=3,csrf_token=token)).status_code,400)
+        home=client.post('/demo',data=dict(player=1,csrf_token=token),follow_redirects=True)
+        self.assertIn('Welcome, River',home.text)
+        self.assertIn('Using type emblems',home.text)
+        self.assertIn('image/svg',client.get('/emblem/electric.svg').content_type)
+        rev=re.search(r'name="revision" value="(\d+)"',client.get('/adventure').text)[1]
+        encounter=client.post('/adventure',data=dict(revision=rev,action='start',stop=0,csrf_token=token),follow_redirects=True)
+        self.assertIn('Switch teammate',encounter.text)
+        with self.app.app_context():
+            self.assertEqual(User.query.count(),0)
+
+    @patch('app.blueprints.main.routes.requests.get')
+    def test_demo_uses_regular_species_data(self, get):
+        from demo import demo_app
+        def species(url, timeout):
+            name = url.rstrip('/').split('/')[-1]
+            if name == '25':
+                name = 'pikachu'
+            response = requests.Response()
+            response.status_code = 200
+            response.json = lambda: dict(name=name, base_experience=112,
+                abilities=[dict(ability=dict(name='static'))],
+                sprites=dict(front_default=f'https://images.example/{name}.png'),
+                stats=[dict(stat=dict(name=k), base_stat=v)
+                       for k,v in [('attack',55),('defense',40),('hp',35)]])
+            return response
+        get.side_effect = species
+        demo = demo_app()
+        client = demo.test_client()
+        page = client.get('/auth/login')
+        token = re.search(rb'name="csrf_token"[^>]*value="([^"]+)"',page.data)[1].decode()
+        home = client.post('/demo',data=dict(player=1,csrf_token=token),follow_redirects=True)
+        self.assertIn('https://images.example/pikachu.png', home.text)
+        self.assertNotIn('/emblem/', home.text)
+        with demo.app_context():
+            self.assertEqual(Catch.query.count(), 10)
+            lead = Catch.query.filter_by(pokemon_name='pikachu').one()
+            self.assertEqual((lead.hp_stat,lead.attack_stat,lead.defense_stat),(35,55,40))
+        recruit = client.post('/pokemon',data=dict(name='25',csrf_token=token))
+        self.assertIn('https://images.example/pikachu.png',recruit.text)
+        rev = re.search(r'name="revision" value="(\d+)"',client.get('/adventure').text)[1]
+        encounter = client.post('/adventure',data=dict(revision=rev,action='start',stop=0,
+                                 csrf_token=token),follow_redirects=True)
+        self.assertIn('Switch teammate', encounter.text)
+        self.assertIn('https://images.example/'+get.call_args.args[0].split('/')[-2]+'.png',encounter.text)
+        self.assertNotIn('/emblem/', encounter.text)
+        self.assertEqual(self.client.post('/demo').status_code,404)
+
+    def test_collection_portraits(self):
+        self.signup('One')
+        details=dict(first_name='One',last_name='Trainer',email='one@example.com')
+        with self.app.app_context():
+            member=Catch(pokemon_name='long-species-name',front_shiny_url='https://example.org/test.png')
+            User.query.one().caught_pokemon.append(member)
+            db.session.commit()
+            key=f'c{member.id}'
+            member_id=member.id
+        page=self.client.get('/auth/edit_profile')
+        self.assertIn('Long Species Name',page.text)
+        self.post('/auth/edit_profile',avatar=key,**details)
+        self.post('/team',remove_pokemon=member_id)
+        self.assertIn('data-icon="long-species-name"',self.client.get('/').text)
+        self.assertIn('Long Species Name',self.client.get('/auth/edit_profile').text)
+        self.post('/auth/logout')
+        self.signup('Two')
+        self.assertNotIn('Long Species Name',self.client.get('/auth/edit_profile').text)
+        self.post('/auth/edit_profile',avatar=key,**dict(details,email='two@example.com'))
+        with self.app.app_context():
+            self.assertNotEqual(User.query.filter_by(email='two@example.com').one().avatar,key)

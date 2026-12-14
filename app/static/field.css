@@ -1,0 +1,32 @@
+.trail-audio{align-items:center;flex-wrap:wrap}
+.trail-audio a{margin-right:auto}
+.landscape{display:flex;flex-direction:column;min-width:0}
+.landscape .coast{flex:1;cursor:crosshair}
+.coast:focus-visible{outline:3px solid #eebf42;outline-offset:3px}
+.coast a.near b{box-shadow:0 0 0 6px #fff9}
+.coast .traveller{width:34px;height:44px;transform:translate(-50%,-88%);filter:drop-shadow(0 3px 2px #071b3e99);z-index:2}
+.travel,.treatment,.supplyrow,.stock{display:flex;gap:12px;align-items:center}
+.travel{justify-content:space-between;background:#142944;color:white;border-radius:16px;margin-top:10px;padding:12px 16px}
+.travel[hidden]{display:none}
+.travel span{display:block;color:#c0d6ee;font-size:14px}
+.travel button,.treatment button{margin:0;width:auto}
+.treatment{margin-top:14px}
+.treatment span,.supply small{font-size:13px;color:var(--muted)}
+.treatment button{background:#13715b}
+.baggrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.baggrid .supply{display:flex;flex-direction:column;padding:24px}
+.supplyrow>span{display:grid;place-items:center;background:linear-gradient(135deg,#20426d,#14766b);border-radius:14px;min-width:60px;height:60px;color:#aeffde;font-size:38px}
+.net .supplyrow>span,.reserve .supplyrow>span{background:linear-gradient(135deg,#243965,#346db4);color:#bcf4ff}
+.snare .supplyrow>span,.stone .supplyrow>span{background:linear-gradient(135deg,#442674,#985392);color:#ffe1a6}
+.kit .supplyrow>span{background:linear-gradient(135deg,#704324,#a74122);color:#ffe0bc}
+.supply h2{font-size:24px;margin:0}
+.supply p{margin:14px 0 22px;font-size:16px}
+.stock{margin-top:auto;margin-bottom:14px;gap:6px}
+.stock strong{margin-right:auto}
+.stock i{height:9px;width:14%;border-radius:10px;background:var(--line)}
+.stock i.filled{background:#22ba90}
+.supply a{border-top:1px solid var(--line);padding-top:12px}
+.market section:target{outline:3px solid #ffcf50;scroll-margin-top:18px}
+@media(max-width:960px){.baggrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.landscape .coast{flex:none}}
+@media(max-width:600px){.baggrid{grid-template-columns:1fr}.coast .traveller{width:25px;height:34px}.travel{padding:10px}.travel button{padding:10px}.treatment button{flex:1}}

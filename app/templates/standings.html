@@ -1,3 +1,4 @@
+{% from 'includes/avatar.html' import badge %}
 {% extends 'base.html' %}
 {% set title='Standings' %}
 {% block content %}
@@ -10,7 +11,7 @@
 <table>
   <thead><tr><th>#</th><th>Trainer</th><th>W</th><th>L</th><th>D</th><th>Win %</th></tr></thead>
   <tbody>{% for r in board %}
-  <tr {% if current_user.id==r.id %}class="mine"{% endif %}><td>{{ loop.index }}</td><td>{{ r.avatar }} {{ r.name }} #{{ r.id }}{{ ' · You' if current_user.id==r.id }}</td>
+  <tr {% if current_user.id==r.id %}class="mine"{% endif %}><td>{{ loop.index }}</td><td>{{ badge(r.avatar) }} {{ r.name }} #{{ r.id }}{{ ' · You' if current_user.id==r.id }}</td>
   <td>{{ r.wins }}</td><td>{{ r.losses }}</td><td>{{ r.draws }}</td>{% set games=r.wins+r.losses+r.draws %}<td>{{ (r.wins*100/games)|round|int if games else '—' }}</td></tr>
   {% endfor %}</tbody>
 </table>

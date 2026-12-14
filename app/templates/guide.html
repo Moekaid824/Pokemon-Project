@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% set title='Player guide' %}
+{% block content %}
+<section class="hero skyline"><div><small>Player guide · v{{ config.LEAGUE_VERSION }}</small>
+<h1>From first catch to champion</h1>
+<p>Start with one teammate. Build a team of five as you explore.</p>
+<a class="btn" href="{{ '/pokemon' if current_user.is_authenticated else '/auth/login' }}">{{ 'Recruit a member' if current_user.is_authenticated else 'Sign in to play' }} →</a></div></section>
+<div class="handbook">
+{% for num,name,description,link,action in [
+('01','Build a lineup','Search by name or number in Recruit. Choose up to five different species. Move your lead to slot 1 on My Team. The Dex stores extra catches.','/team','My Team'),
+('02','Explore the map','Tap a marker, or focus the map and use the arrow keys or WASD. Press Enter near an open marker. Each first clear earns 10 coins. Four clears open a guardian fight.','/adventure','Adventure'),
+('03','Time your catch','Damage the opponent first. A standard catch is guaranteed at 25% HP or less. A failed throw costs a turn. Guardians must be knocked out. A field salve heals up to 30 HP.','/backpack','Backpack'),
+('04','Practice or compete','Practice against Coach Nova without affecting multiplayer standings. Type multipliers show strong and resisted attacks. Guard halves the next hit. Switching uses a turn.','/battle','Battle'),
+('05','Trade with friends','Move a member into Dex storage. Send another trainer an offer. Both trainers must finish their matches before accepting. XP and variants move with the traded member.','/trades','Trades'),
+('06','Earn the title','Collect the Tide, Prism and Flare badges and win the Summit Cup. The championship then opens in Circuit. Earn your title and review completed fights in the replay archive.','/circuit','Circuit')
+] %}
+<section class="panel"><small>Step {{ num }}</small><h2>{{ name }}</h2><p>{{ description }}</p>
+{% if current_user.is_authenticated %}<a href="{{ link }}">{{ action }} →</a>{% endif %}</section>
+{% endfor %}
+</div>
+{% endblock %}
