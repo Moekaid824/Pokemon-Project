@@ -15,7 +15,7 @@
   {% if card %}<section class="record"><h2>{{ badge(current_user.avatar) }} {{ current_user.first_name }} · {{ progress.get('title','Rookie') }}</h2>
   <p>Level {{ card.level }} · {{ card.owned }} caught · {{ progress.get('gym_badges',[])|length }}/3 gym badges</p>
   <p>{{ wins }}/{{ total }} completed duels won · {{ ((100*wins/total)|round|int) ~ '%' if total else 'No record yet' }}</p><a href="/circuit">Titles and replays →</a></section>{% endif %}
-  {% if config.DEMO and request.endpoint=='auth.login' %}
+  {% if config.DEMO and request.endpoint in ('auth.login', 'main.home', 'sign_in') %}
   <form class="demo-start" method="post" action="/demo">{{ form.hidden_tag() }}
     <p>Play with a preloaded team. Demo progress resets when the server stops.</p>
     <button class="gold" name="player" value="1">Play as River</button>
@@ -37,12 +37,12 @@
       </fieldset>
       <script defer src="/static/portrait-search.js"></script>
       {% else %}
-      {{ field.label }}{{ field(autocomplete={'first_name':'given-name','last_name':'family-name','email':'email','password':'current-password' if request.endpoint=='auth.login' else 'new-password','confirm_password':'new-password'}.get(field.name,'off')) }}
+      {{ field.label }}{{ field(autocomplete={'first_name':'given-name','last_name':'family-name','email':'email','password':'current-password' if request.endpoint in ('auth.login', 'main.home', 'sign_in') else 'new-password','confirm_password':'new-password'}.get(field.name,'off')) }}
       {% endif %}
     {% endfor %}
     <button>{{ action }}</button>
   </form>
-  {% if request.endpoint=='auth.login' %}<p>New trainer? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+  {% if request.endpoint in ('auth.login', 'main.home', 'sign_in') %}<p>New trainer? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
   {% elif request.endpoint=='auth.register' %}<p>Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>{% endif %}
   {% endif %}
 </section>

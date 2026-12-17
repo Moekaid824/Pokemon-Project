@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: pokemon-league
+    runtime: python
+    plan: free
+    region: virginia
+    buildCommand: python -m pip install -r requirements-render.txt
+    startCommand: python league_web.py && exec gunicorn --no-control-socket --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 90 league_web:app
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.16"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false

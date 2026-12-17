@@ -2,6 +2,8 @@
 import os
 from pathlib import Path
 
+from flask import redirect, request, url_for
+from flask_login import current_user
 from flask_migrate import upgrade
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
@@ -43,6 +45,23 @@ app = create_app({
 })
 # Trust only the HTTPS scheme supplied by Render's reverse proxy.
 app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1)
+
+
+@app.before_request
+def public_entry():
+    if request.method not in {"GET", "HEAD"}:
+        return None
+    if request.endpoint == "auth.login":
+        return redirect(url_for("main.home"))
+    if request.endpoint == "main.home" and not current_user.is_authenticated:
+        return app.view_functions["auth.login"]()
+
+
+@app.post("/")
+def sign_in():
+    if current_user.is_authenticated:
+        return redirect(url_for("main.home"))
+    return app.view_functions["auth.login"]()
 
 
 @app.get("/healthz")
